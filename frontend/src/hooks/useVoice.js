@@ -46,6 +46,9 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
   const [voiceError, setVoiceError] = useState('');
 
   const recognitionRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const mediaStreamRef = useRef(null);
+  const audioChunksRef = useRef([]);
   const bestVoiceRef = useRef(null);
   const audioRef = useRef(null);
   const onTranscriptRef = useRef(onTranscript);
@@ -60,7 +63,13 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
       ? window.SpeechRecognition || window.webkitSpeechRecognition
       : null;
 
-  const isSupported = Boolean(SpeechRecognition);
+  const hasMediaRecorder =
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    Boolean(navigator.mediaDevices?.getUserMedia) &&
+    typeof MediaRecorder !== 'undefined';
+
+  const isSupported = Boolean(SpeechRecognition || hasMediaRecorder);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -218,6 +227,19 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
     [speakWithBrowserFallback, stopSpeaking, voice]
   );
 
+  const cleanupMediaStream = useCallback(() => {
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch {
+          // ignora
+        }
+      });
+      mediaStreamRef.current = null;
+    }
+  }, []);
+
   const stopListening = useCallback(() => {
     if (recognitionRef.current) {
       try {
@@ -226,14 +248,105 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
         // ignora
       }
     }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        cleanupMediaStream();
+      }
+    } else {
+      cleanupMediaStream();
+    }
     setIsListening(false);
-  }, []);
+  }, [cleanupMediaStream]);
+
+  const startMediaRecorderFallback = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+
+      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+      const chosenType = preferredTypes.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+      const recorder = chosenType ? new MediaRecorder(stream, { mimeType: chosenType }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        cleanupMediaStream();
+        setIsListening(false);
+
+        const chunks = audioChunksRef.current;
+        audioChunksRef.current = [];
+        if (!chunks.length) return;
+
+        const mimeType = recorder.mimeType || chosenType || 'audio/webm';
+        const blob = new Blob(chunks, { type: mimeType });
+        if (blob.size < 256) return;
+
+        try {
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const result = String(reader.result || '');
+              const commaIdx = result.indexOf(',');
+              resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+            };
+            reader.onerror = () => reject(new Error('Falha ao ler áudio gravado.'));
+            reader.readAsDataURL(blob);
+          });
+
+          const resp = await fetch(`${BALC_API_URL}/balc/stt`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ audio_base64: base64, mime_type: mimeType }),
+          });
+          if (!resp.ok) {
+            throw new Error('Não consegui entender sua fala agora.');
+          }
+          const data = await resp.json();
+          const transcript = (data?.transcript || '').trim();
+          if (transcript && onTranscriptRef.current) {
+            onTranscriptRef.current(transcript);
+          } else if (!transcript) {
+            setVoiceError('Não ouvi nenhuma fala. Tente falar mais perto do microfone.');
+          }
+        } catch (err) {
+          setVoiceError(err?.message || 'Não consegui transcrever sua fala agora.');
+        }
+      };
+
+      recorder.onerror = () => {
+        cleanupMediaStream();
+        setIsListening(false);
+        setVoiceError('Não foi possível gravar pelo microfone neste navegador.');
+      };
+
+      recorder.start();
+      setIsListening(true);
+    } catch (err) {
+      cleanupMediaStream();
+      setIsListening(false);
+      if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+        setVoiceError('Permita o uso do microfone no navegador para falar com o BALC.');
+      } else if (err?.name === 'NotFoundError' || err?.name === 'DevicesNotFoundError') {
+        setVoiceError('Nenhum microfone foi encontrado neste aparelho.');
+      } else {
+        setVoiceError('Não foi possível acessar o microfone agora.');
+      }
+    }
+  }, [cleanupMediaStream]);
 
   const startListening = useCallback(() => {
     setVoiceError('');
 
-    if (!SpeechRecognition) {
-      setVoiceError('Reconhecimento de voz disponível no Google Chrome ou Edge.');
+    if (!isSupported) {
+      setVoiceError('Seu navegador não suporta gravação de voz.');
       return;
     }
 
@@ -241,6 +354,11 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
 
     // Trava anti-eco: silencia o BALC antes de abrir o microfone
     stopSpeaking();
+
+    if (!SpeechRecognition) {
+      void startMediaRecorderFallback();
+      return;
+    }
 
     const recognition = new SpeechRecognition();
     recognition.lang = 'pt-BR';
@@ -262,8 +380,12 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
 
     recognition.onerror = (event) => {
       setIsListening(false);
-      if (event.error === 'not-allowed') {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         setVoiceError('Permita o uso do microfone no navegador para falar com o BALC.');
+      } else if (event.error === 'audio-capture') {
+        setVoiceError('Nenhum microfone foi encontrado ou está em uso por outro programa.');
+      } else if (event.error === 'network' && hasMediaRecorder) {
+        void startMediaRecorderFallback();
       } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
         setVoiceError('Não consegui ouvir direito. Tente falar novamente ou toque em um botão.');
       }
@@ -279,7 +401,7 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
     } catch {
       // ignora se já estiver iniciando
     }
-  }, [SpeechRecognition, isListening, stopSpeaking]);
+  }, [SpeechRecognition, hasMediaRecorder, isListening, isSupported, startMediaRecorderFallback, stopSpeaking]);
 
   const toggleListening = useCallback(() => {
     if (isListening) {
@@ -299,8 +421,16 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
           // ignora
         }
       }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignora
+        }
+      }
+      cleanupMediaStream();
     };
-  }, [stopSpeaking]);
+  }, [cleanupMediaStream, stopSpeaking]);
 
   return {
     isSupported,

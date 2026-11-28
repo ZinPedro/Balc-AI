@@ -58,6 +58,11 @@ body {
   gap: 14px;
 }
 
+.balc-shell[data-embedded='true'] {
+  max-width: 100%;
+  padding: 14px 18px 16px;
+}
+
 .balc-btn:focus-visible,
 .balc-icon-btn:focus-visible,
 .balc-audio-btn:focus-visible,
@@ -521,6 +526,14 @@ body {
   color: var(--text-muted);
 }
 
+.balc-catalog-image {
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+}
+
 .balc-catalog-title {
   margin: 0;
   font-size: 2rem;
@@ -578,6 +591,15 @@ body {
   }
   .balc-bubble {
     max-width: 92%;
+  }
+  .balc-btn {
+    min-height: 52px;
+    padding: 12px 16px;
+    font-size: 1.1rem;
+  }
+  .balc-mic-btn {
+    min-height: 60px;
+    font-size: 1.2rem;
   }
   .balc-text-form,
   .balc-password-wrap {

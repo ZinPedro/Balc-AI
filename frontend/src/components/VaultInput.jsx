@@ -29,6 +29,7 @@ export function VaultInput({ siteConfig, identifier, onSuccess, onCancel }) {
     setLoading(true);
     setError('');
 
+    let parsedOrigin = siteConfig.api_base_url;
     try {
       // Modo sandbox (sem API externa conectada): simula retorno de token seguro
       if (siteConfig.simulation_mode || !siteConfig.api_base_url) {
@@ -41,6 +42,7 @@ export function VaultInput({ siteConfig, identifier, onSuccess, onCancel }) {
       const auth = siteConfig.auth;
       const loginUrl = `${siteConfig.api_base_url.replace(/\/$/, '')}/${auth.login_endpoint.replace(/^\//, '')}`;
       const parsedLoginUrl = new URL(loginUrl);
+      parsedOrigin = parsedLoginUrl.origin;
       const isLocalDev =
         parsedLoginUrl.hostname === 'localhost' || parsedLoginUrl.hostname === '127.0.0.1';
       if (parsedLoginUrl.protocol !== 'https:' && !isLocalDev) {
@@ -56,11 +58,17 @@ export function VaultInput({ siteConfig, identifier, onSuccess, onCancel }) {
         }),
       });
 
+      const data = await resp.json().catch(() => ({}));
+
       if (!resp.ok) {
-        throw new Error('Senha ou usuário incorretos. Tente novamente.');
+        const apiMessage =
+          data?.erro?.mensagem ||
+          data?.detail ||
+          data?.message ||
+          'Senha ou usuário incorretos. Tente novamente.';
+        throw new Error(apiMessage);
       }
 
-      const data = await resp.json();
       const token = data[auth.token_response_key] || data.token || data.access_token;
 
       if (!token) {
@@ -69,9 +77,18 @@ export function VaultInput({ siteConfig, identifier, onSuccess, onCancel }) {
 
       // Limpa a senha imediatamente da memória
       setPassword('');
-      onSuccess(token);
+      onSuccess(token, data);
     } catch (err) {
-      setError(err.message || 'Não foi possível validar sua senha agora.');
+      const msg = err?.message || '';
+      const isNetworkFailure =
+        err instanceof TypeError || /networkerror|failed to fetch|load failed/i.test(msg);
+      if (isNetworkFailure) {
+        setError(
+          `Não foi possível conectar ao servidor de ${siteConfig.site_name} (${parsedOrigin}). Verifique se a API está ligada.`
+        );
+      } else {
+        setError(msg || 'Não foi possível validar sua senha agora.');
+      }
     } finally {
       setLoading(false);
     }

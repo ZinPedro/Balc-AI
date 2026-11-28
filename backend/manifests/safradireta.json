@@ -1,0 +1,196 @@
+{
+  "site_id": "safradireta",
+  "site_name": "SafraDireta",
+  "api_base_url": "http://127.0.0.1:8000",
+  "simulation_mode": false,
+  "persona": "Você é o BALC, o balconista virtual do SafraDireta. Converse com o produtor rural de forma acolhedora, calma e objetiva, sem jargões técnicos, ajudando passo a passo a consultar ofertas ou anunciar sua safra com segurança.",
+  "greeting": "Olá! Eu sou o BALC, seu assistente no SafraDireta. Posso te ajudar por voz, botões ou texto. O que você deseja fazer hoje?",
+  "initial_options": [
+    "Quero anunciar minha safra",
+    "Quero buscar ofertas",
+    "Entrar na minha conta"
+  ],
+  "theme": {
+    "accent_color": "#1b5e20",
+    "confirm_color": "#137333"
+  },
+  "auth": {
+    "enabled": true,
+    "login_endpoint": "/api/auth/login",
+    "identifier_field": "email",
+    "identifier_label": "seu e-mail",
+    "password_field": "password",
+    "token_response_key": "token"
+  },
+  "item_detail_route": "/anuncios/{id}",
+  "routes": [
+    {
+      "id": "inicio",
+      "name": "Página inicial",
+      "path": "/",
+      "description": "Página inicial do SafraDireta com visão geral do marketplace.",
+      "requires_auth": false
+    },
+    {
+      "id": "mercado",
+      "name": "Mercado de ofertas",
+      "path": "/mercado",
+      "description": "Catálogo completo de ofertas de grãos e animais. Aceita busca via ?q=termo (ex: /mercado?q=soja).",
+      "requires_auth": false
+    },
+    {
+      "id": "produtores",
+      "name": "Produtores",
+      "path": "/produtores",
+      "description": "Vitrine de produtores rurais cadastrados no SafraDireta.",
+      "requires_auth": false
+    },
+    {
+      "id": "anunciar",
+      "name": "Anunciar lote",
+      "path": "/anunciar",
+      "description": "Página de cadastro de um novo anúncio/lote de grãos ou animais.",
+      "requires_auth": true
+    },
+    {
+      "id": "meus_anuncios",
+      "name": "Meus anúncios",
+      "path": "/meus-anuncios",
+      "description": "Lista dos anúncios criados pela conta do produtor.",
+      "requires_auth": true
+    },
+    {
+      "id": "editar_anuncio",
+      "name": "Editar anúncio específico",
+      "path": "/anuncios/{id}/editar",
+      "description": "Abre a página de edição de um anúncio específico do usuário. Substitua {id} pelo id exato encontrado em contexto_site.meusAnuncios.",
+      "requires_auth": true
+    },
+    {
+      "id": "favoritos",
+      "name": "Meus favoritos",
+      "path": "/favoritos",
+      "description": "Ofertas salvas como favoritas pelo usuário.",
+      "requires_auth": true
+    },
+    {
+      "id": "perfil",
+      "name": "Meu perfil",
+      "path": "/perfil",
+      "description": "Dados da conta, endereço e perfil de vendedor.",
+      "requires_auth": true
+    },
+    {
+      "id": "habilitar_vendedor",
+      "name": "Habilitar vendedor",
+      "path": "/habilitar-vendedor",
+      "description": "Fluxo para habilitar a conta para anunciar e vender no SafraDireta.",
+      "requires_auth": true
+    },
+    {
+      "id": "cadastro",
+      "name": "Criar conta",
+      "path": "/cadastro",
+      "description": "Página de cadastro de nova conta no SafraDireta.",
+      "requires_auth": false
+    }
+  ],
+  "actions": [
+    {
+      "id": "buscar_catalogo",
+      "name": "Buscar no catálogo",
+      "description": "Busca anúncios ativos publicados no marketplace SafraDireta para exibir um por tela e abrir o mercado filtrado.",
+      "requires_auth": false,
+      "endpoint": "/api/anuncios",
+      "method": "GET",
+      "site_route": "/mercado",
+      "success_route": "/mercado?q={q}",
+      "fields": [
+        {
+          "name": "q",
+          "label": "O que você procura",
+          "type": "string",
+          "required": true,
+          "description": "Palavra-chave do produto ou cultura (ex: soja, milho, café, boi)."
+        }
+      ]
+    },
+    {
+      "id": "criar_anuncio",
+      "name": "Publicar lote de grãos",
+      "description": "Ajuda o produtor rural a planejar o preço e publicar um novo lote agrícola no SafraDireta.",
+      "requires_auth": true,
+      "endpoint": "/api/vendedor/anuncios",
+      "method": "POST",
+      "site_route": "/anunciar",
+      "success_route": "/meus-anuncios",
+      "consultative_endpoint": "/api/anuncios",
+      "consultative_hint": "Se o produtor ainda não definiu o preço, consulte os anúncios ativos na plataforma para sugerir uma faixa de preço total justa para a quantidade de sacas informada (e mencione o valor estimado por saca).",
+      "default_payload": {
+        "categoria": "GRAOS",
+        "subtipo": "OUTRO",
+        "safra": "2025/2026",
+        "embalagem": "SACARIA",
+        "umidadePercentual": 12,
+        "pricingMode": "TOTAL"
+      },
+      "conditional_defaults": {
+        "cultura=CAFE": {
+          "laudoTecnico": {
+            "cafePeneira": "BICA_CORRIDA"
+          }
+        },
+        "cultura=TRIGO": {
+          "laudoTecnico": {
+            "trigoPhKgHl": 78
+          }
+        }
+      },
+      "fields": [
+        {
+          "name": "cultura",
+          "label": "Cultura",
+          "type": "string",
+          "required": true,
+          "options": ["SOJA", "MILHO", "CAFE", "TRIGO", "OUTRO"],
+          "description": "Cultura em maiúsculas: SOJA, MILHO, CAFE, TRIGO ou OUTRO."
+        },
+        {
+          "name": "titulo",
+          "label": "Título do anúncio",
+          "type": "string",
+          "required": true,
+          "description": "Título claro com pelo menos 5 caracteres (ex: Lote de Soja Safra 2026). Se o usuário disser só o produto, monte um título claro com mais de 5 letras."
+        },
+        {
+          "name": "quantidadeSacas",
+          "label": "Quantidade de sacas",
+          "type": "number",
+          "required": true,
+          "description": "Quantidade inteira de sacas disponíveis."
+        },
+        {
+          "name": "cidade",
+          "label": "Cidade",
+          "type": "string",
+          "required": true,
+          "description": "Nome oficial do município onde o lote está (ex: Campinas, Londrina, Uberaba)."
+        },
+        {
+          "name": "uf",
+          "label": "Estado (UF)",
+          "type": "string",
+          "required": true,
+          "description": "Sigla do estado brasileiro com 2 letras maiúsculas (ex: SP, MG, PR, MT)."
+        },
+        {
+          "name": "precoTotal",
+          "label": "Preço total (R$)",
+          "type": "number",
+          "required": true,
+          "description": "Valor total do lote em reais (número maior que zero)."
+        }
+      ]
+    }
+  ]
+}

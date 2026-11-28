@@ -8,6 +8,16 @@ class ActionField(BaseModel):
     type: Literal["string", "number", "boolean"] = "string"
     required: bool = True
     description: str = ""
+    default: Optional[Any] = None
+    options: list[str] = Field(default_factory=list)
+
+
+class SiteRoute(BaseModel):
+    id: str
+    name: str
+    path: str
+    description: str = ""
+    requires_auth: bool = False
 
 
 class SiteAction(BaseModel):
@@ -19,6 +29,10 @@ class SiteAction(BaseModel):
     method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"] = "POST"
     consultative_endpoint: Optional[str] = None
     consultative_hint: Optional[str] = None
+    site_route: Optional[str] = None
+    success_route: Optional[str] = None
+    default_payload: dict[str, Any] = Field(default_factory=dict)
+    conditional_defaults: dict[str, dict[str, Any]] = Field(default_factory=dict)
     fields: list[ActionField] = Field(default_factory=list)
 
 
@@ -46,6 +60,8 @@ class SiteManifest(BaseModel):
     initial_options: list[str] = Field(default_factory=list)
     theme: ThemeConfig = Field(default_factory=ThemeConfig)
     auth: AuthConfig = Field(default_factory=AuthConfig)
+    item_detail_route: Optional[str] = None
+    routes: list[SiteRoute] = Field(default_factory=list)
     actions: list[SiteAction] = Field(default_factory=list)
 
 
@@ -60,6 +76,8 @@ class PublicSiteConfig(BaseModel):
     initial_options: list[str]
     theme: ThemeConfig
     auth: AuthConfig
+    item_detail_route: Optional[str] = None
+    routes: list[SiteRoute] = Field(default_factory=list)
 
 
 AllowedVoice = Literal[
@@ -84,6 +102,7 @@ class BalcRequest(BaseModel):
     usuario_autenticado: bool = False
     token_usuario: Optional[str] = Field(default=None, max_length=4096)
     modo_entrada_anterior: Literal["normal", "senha_cofre", "confirmacao"] = "normal"
+    contexto_site: dict[str, Any] = Field(default_factory=dict)
 
 
 class LLMDecision(BaseModel):
@@ -129,6 +148,13 @@ class LLMDecision(BaseModel):
             "confirmou explicitamente nesta mensagem (ex: 'Confirmar', 'Sim, pode publicar')."
         ),
     )
+    navegar_para: Optional[str] = Field(
+        default=None,
+        description=(
+            "Rota relativa do site cliente (ex: '/mercado', '/mercado?q=soja', '/perfil', '/anunciar') "
+            "para navegar a página principal e mostrar ao usuário enquanto conversa."
+        ),
+    )
 
 
 class BalcResponse(BaseModel):
@@ -141,4 +167,5 @@ class BalcResponse(BaseModel):
     identificador_login: Optional[str] = None
     acao_concluida: bool = False
     itens_catalogo: list[dict[str, Any]] = Field(default_factory=list)
+    navegar_para: Optional[str] = None
     origem_motor: Literal["groq", "cerebras", "openrouter", "gemini", "fallback_local"] = "gemini"

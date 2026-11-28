@@ -1,3 +1,5 @@
+import asyncio
+import base64
 import logging
 import os
 import time
@@ -9,9 +11,10 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from google.genai import types as genai_types
 from pydantic import BaseModel, Field
 
-from agent import process_balc_turn
+from agent import _get_gemini_client, _get_gemini_model_chain, process_balc_turn
 from http_executor import list_available_manifests, load_manifest
 from schemas import AllowedVoice, BalcRequest, BalcResponse, PublicSiteConfig
 
@@ -142,6 +145,8 @@ async def get_site_config(site_id: str):
         initial_options=manifest.initial_options,
         theme=manifest.theme,
         auth=manifest.auth,
+        item_detail_route=manifest.item_detail_route,
+        routes=manifest.routes,
     )
 
 
@@ -221,3 +226,64 @@ async def text_to_speech_get(
 async def text_to_speech(req: TTSRequest):
     """Gera áudio neural em português brasileiro usando edge-tts."""
     return await _stream_tts(req.text, req.voice)
+
+
+class STTRequest(BaseModel):
+    audio_base64: str = Field(..., min_length=16, max_length=10_000_000)
+    mime_type: str = Field(default="audio/webm", max_length=64)
+
+
+def _transcribe_audio_sync(api_key: str, audio_bytes: bytes, mime_type: str) -> str:
+    client = _get_gemini_client(api_key)
+    last_error: Exception | None = None
+    for model_name in _get_gemini_model_chain():
+        try:
+            resp = client.models.generate_content(
+                model=model_name,
+                contents=[
+                    (
+                        "Transcreva exatamente o que foi falado neste áudio em português do Brasil. "
+                        "Retorne apenas o texto transcrito, sem aspas nem comentários."
+                    ),
+                    genai_types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
+                ],
+            )
+            return (resp.text or "").strip()
+        except Exception as exc:
+            logger.warning("Falha na transcrição STT com modelo '%s': %s", model_name, exc)
+            last_error = exc
+    raise RuntimeError(f"STT indisponível: {last_error}")
+
+
+@app.post("/balc/stt", dependencies=[Depends(limit_tts)])
+async def speech_to_text(req: STTRequest):
+    """Transcreve áudio gravado pelo navegador (fallback para Firefox/Safari sem Web Speech API)."""
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not gemini_key or gemini_key.startswith("sua_chave"):
+        raise HTTPException(
+            status_code=503,
+            detail="Transcrição de áudio no servidor indisponível (GEMINI_API_KEY não configurada).",
+        )
+
+    base_mime = req.mime_type.split(";", 1)[0].strip().lower()
+    if not base_mime.startswith("audio/"):
+        raise HTTPException(status_code=400, detail="Formato de áudio inválido.")
+
+    try:
+        audio_bytes = base64.b64decode(req.audio_base64, validate=True)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Áudio em base64 inválido.")
+
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Áudio vazio.")
+
+    try:
+        transcript = await asyncio.to_thread(_transcribe_audio_sync, gemini_key, audio_bytes, base_mime)
+    except Exception:
+        logger.exception("Erro ao transcrever áudio no endpoint /balc/stt")
+        raise HTTPException(
+            status_code=502,
+            detail="Não foi possível transcrever sua fala agora. Tente novamente.",
+        )
+
+    return {"transcript": transcript}

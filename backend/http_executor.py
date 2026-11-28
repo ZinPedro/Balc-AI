@@ -1,6 +1,7 @@
 import json
 import logging
 import math
+import os
 import re
 from pathlib import Path
 from typing import Any, Optional
@@ -15,6 +16,8 @@ MANIFESTS_DIR = Path(__file__).parent / "manifests"
 SITE_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 PT_BR_THOUSANDS_PATTERN = re.compile(r"^-?\d{1,3}(\.\d{3})+$")
 MAX_SANDBOX_ITEMS = 50
+_ITEMS_CONTAINER_KEYS = ("itens", "items", "data", "results")
+_PRICE_KEYS = ("preco", "precoPorSaca", "precoPorCabeca", "precoTotal", "valor")
 
 # Dados fictícios iniciais usados APENAS quando simulation_mode=True (para testar o BALC sem API externa)
 _DEFAULT_SANDBOX_ITEMS: list[dict[str, Any]] = [
@@ -42,7 +45,14 @@ def load_manifest(site_id: str) -> SiteManifest:
     if manifest_path.parent != MANIFESTS_DIR.resolve() or not manifest_path.exists():
         raise FileNotFoundError("Manifesto solicitado não encontrado.")
     raw = json.loads(manifest_path.read_text(encoding="utf-8"))
-    return SiteManifest.model_validate(raw)
+    manifest = SiteManifest.model_validate(raw)
+
+    env_key = f"BALC_API_URL_{manifest.site_id.upper().replace('-', '_')}"
+    env_api_url = os.getenv(env_key, "").strip()
+    if env_api_url:
+        manifest.api_base_url = env_api_url.rstrip("/")
+
+    return manifest
 
 
 def list_available_manifests() -> list[str]:
@@ -116,6 +126,8 @@ def sanitize_action_payload(
 
     for field in action.fields:
         raw_val = dados.get(field.name)
+        if (raw_val is None or raw_val == "") and field.default is not None:
+            raw_val = field.default
         ok, coerced = _coerce_field_value(field.type, raw_val)
         if ok:
             clean[field.name] = coerced
@@ -123,6 +135,77 @@ def sanitize_action_payload(
             missing_labels.append(field.label or field.name)
 
     return clean, missing_labels
+
+
+def _build_request_payload(action: SiteAction, sanitized_dados: dict[str, Any]) -> dict[str, Any]:
+    """Mescla defaults técnicos do manifesto ao payload sem poluir o resumo visível ao usuário."""
+    payload = dict(action.default_payload)
+    payload.update(sanitized_dados)
+
+    for condition, extra_fields in action.conditional_defaults.items():
+        if "=" not in condition:
+            continue
+        cond_field, cond_value = condition.split("=", 1)
+        actual = payload.get(cond_field.strip())
+        if actual is not None and str(actual).strip().upper() == cond_value.strip().upper():
+            for key, value in extra_fields.items():
+                payload.setdefault(key, value)
+
+    return payload
+
+
+def _extract_items_list(payload: Any) -> list[dict[str, Any]]:
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    if isinstance(payload, dict):
+        for key in _ITEMS_CONTAINER_KEYS:
+            candidate = payload.get(key)
+            if isinstance(candidate, list):
+                return [item for item in candidate if isinstance(item, dict)]
+    return []
+
+
+def _extract_price_value(item: dict[str, Any]) -> Optional[float]:
+    for key in _PRICE_KEYS:
+        val = item.get(key)
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val):
+            return float(val)
+    return None
+
+
+def _extract_api_error_message(resp: httpx.Response, site_name: str) -> str:
+    if resp.status_code == 401:
+        return f"Sua sessão em {site_name} expirou. Entre na sua conta novamente para continuar."
+    if resp.status_code == 403:
+        return (
+            f"Sua conta em {site_name} ainda não tem permissão ou habilitação de vendedor "
+            "para concluir esta ação."
+        )
+
+    try:
+        body = resp.json() if resp.content else {}
+    except ValueError:
+        body = {}
+
+    if isinstance(body, dict):
+        erro = body.get("erro")
+        if isinstance(erro, dict):
+            campos = erro.get("campos")
+            if isinstance(campos, dict) and campos:
+                first_msg = next((str(v) for v in campos.values() if v), "")
+                if first_msg:
+                    return f"Não consegui concluir em {site_name}: {first_msg}"
+            if erro.get("mensagem"):
+                return f"Não consegui concluir em {site_name}: {erro['mensagem']}"
+
+        detail = body.get("detail") or body.get("message")
+        if isinstance(detail, str) and detail.strip():
+            return f"Não consegui concluir em {site_name}: {detail.strip()}"
+
+    return (
+        f"Desculpe, não consegui concluir agora na plataforma {site_name}. "
+        "Confira os dados e tente novamente."
+    )
 
 
 async def fetch_consultative_context(
@@ -156,16 +239,20 @@ async def fetch_consultative_context(
             resp = await client.get(url, headers=headers)
             resp.raise_for_status()
             payload = resp.json() if resp.content else []
-            if isinstance(payload, list):
-                items = payload
-            elif isinstance(payload, dict):
-                items = payload.get("items", [])
-            else:
-                items = []
-            if not isinstance(items, list) or not items:
+            items = _extract_items_list(payload)
+            if not items:
                 return None
+
+            precos = [p for p in (_extract_price_value(item) for item in items) if p is not None]
+            summary_prefix = f"Registros atuais na API de {manifest.site_name} ({len(items)} encontrados)"
+            if precos:
+                media = sum(precos) / len(precos)
+                summary_prefix += (
+                    f" — média observada: R$ {media:.2f} (faixa R$ {min(precos):.2f} a R$ {max(precos):.2f})"
+                )
+
             # Resume até 10 registros para a LLM usar na consultoria sem estourar contexto
-            return f"Registros atuais na API do cliente ({len(items)} encontrados): {json.dumps(items[:10], ensure_ascii=False)}"
+            return f"{summary_prefix}: {json.dumps(items[:10], ensure_ascii=False)}"
     except Exception:
         logger.warning("Falha ao consultar contexto consultivo para site_id=%s action_id=%s", manifest.site_id, action.id)
         return "Não foi possível consultar dados prévios da API cliente neste momento."
@@ -186,10 +273,12 @@ async def execute_client_action(
         campos = ", ".join(missing_labels)
         return False, [], f"Ainda faltam algumas informações antes de concluir: {campos}."
 
+    request_payload = _build_request_payload(action, sanitized_dados)
+
     if manifest.simulation_mode or not manifest.api_base_url:
         catalog = _get_sandbox_catalog(manifest.site_id)
         if action.method == "GET":
-            termo = str(sanitized_dados.get("termo", "")).strip().lower()
+            termo = str(request_payload.get("q") or request_payload.get("termo") or "").strip().lower()
             encontrados = [
                 item for item in catalog
                 if not termo or termo in str(item.get("titulo", "")).lower()
@@ -200,7 +289,7 @@ async def execute_client_action(
 
         next_id = _sandbox_next_ids.get(manifest.site_id, len(catalog) + 1)
         _sandbox_next_ids[manifest.site_id] = next_id + 1
-        novo_item = {"id": next_id, **sanitized_dados}
+        novo_item = {"id": next_id, **request_payload}
         catalog.insert(0, novo_item)
         if len(catalog) > MAX_SANDBOX_ITEMS:
             del catalog[MAX_SANDBOX_ITEMS:]
@@ -214,23 +303,27 @@ async def execute_client_action(
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             if action.method == "GET":
-                resp = await client.get(url, params=sanitized_dados, headers=headers)
+                resp = await client.get(url, params=request_payload, headers=headers)
             else:
-                resp = await client.request(action.method, url, json=sanitized_dados, headers=headers)
-            resp.raise_for_status()
+                resp = await client.request(action.method, url, json=request_payload, headers=headers)
+
+            if resp.status_code >= 400:
+                logger.warning(
+                    "API cliente retornou HTTP %s ao executar '%s' em '%s': %s",
+                    resp.status_code,
+                    action.id,
+                    manifest.site_id,
+                    resp.text[:300],
+                )
+                return False, [], _extract_api_error_message(resp, manifest.site_name)
+
             data = resp.json() if resp.content else {}
             if action.method == "GET":
-                if isinstance(data, list):
-                    items = [item for item in data if isinstance(item, dict)]
-                elif isinstance(data, dict):
-                    raw_items = data.get("items")
-                    if isinstance(raw_items, list):
-                        items = [item for item in raw_items if isinstance(item, dict)]
-                    else:
-                        items = [data] if data else []
-                else:
-                    items = []
+                items = _extract_items_list(data)
+                if not items and isinstance(data, dict) and data and not any(k in data for k in _ITEMS_CONTAINER_KEYS):
+                    items = [data]
                 return True, items, f"Encontrei {len(items)} resultados na plataforma {manifest.site_name}."
+
             return True, [data] if isinstance(data, dict) and data else [], (
                 f"Tudo certo! A ação '{action.name}' foi concluída com sucesso em {manifest.site_name}."
             )

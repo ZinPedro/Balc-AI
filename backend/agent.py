@@ -4,6 +4,7 @@ import logging
 import os
 import re
 from typing import Any, Literal, Optional
+from urllib.parse import quote, quote_plus
 
 import httpx
 from google import genai
@@ -208,6 +209,20 @@ REGRAS DE OURO DE ACESSIBILIDADE DO BALC:
 5. PLANEJAMENTO CONSULTIVO: Se o usuário quiser planejar algo (uma compra, uma venda, uma tarefa do dia), ajude-o passo a passo, organizando as ideias em `dados_coletados_json` apenas se fizer sentido para o planejamento.
 """.strip()
 
+    def _serialize_field(field) -> dict[str, Any]:
+        item = {
+            "name": field.name,
+            "label": field.label,
+            "type": field.type,
+            "required": field.required,
+            "description": field.description,
+        }
+        if field.default is not None:
+            item["default"] = field.default
+        if field.options:
+            item["options"] = field.options
+        return item
+
     actions_summary = [
         {
             "id": a.id,
@@ -215,10 +230,44 @@ REGRAS DE OURO DE ACESSIBILIDADE DO BALC:
             "description": a.description,
             "requires_auth": a.requires_auth,
             "consultative_hint": a.consultative_hint,
-            "fields": [f.model_dump() for f in a.fields],
+            "fields": [_serialize_field(f) for f in a.fields],
         }
         for a in manifest.actions
     ]
+
+    routes_summary = [
+        {
+            "id": r.id,
+            "name": r.name,
+            "path": r.path,
+            "description": r.description,
+            "requires_auth": r.requires_auth,
+        }
+        for r in manifest.routes
+    ]
+
+    routes_block = ""
+    if routes_summary:
+        routes_block = (
+            "\n7. NAVEGAÇÃO NO SITE (CO-NAVEGAÇÃO):\n"
+            "   - Você pode navegar a página principal do site para mostrar telas reais ao usuário enquanto conversa.\n"
+            "   - Sempre que o usuário pedir para abrir/ver uma página ou iniciar uma tarefa ligada a uma tela "
+            "(ex: ver ofertas, meus anúncios, favoritos, perfil, produtores, anunciar, início), preencha `navegar_para` "
+            "com o `path` exato da lista abaixo (pode incluir query string como `/mercado?q=soja` quando fizer sentido) "
+            "e explique em 1 frase o que está aparecendo na tela.\n"
+            "   - Se o usuário pedir para EDITAR ou abrir um lote específico dele (ex: 'editar o lote de café', "
+            "'editar o lote de 100 sacas'), consulte `contexto_site.meusAnuncios`. Se encontrar um anúncio correspondente, "
+            "preencha `navegar_para` com `/anuncios/{id}/editar` usando o `id` exato desse anúncio. Se houver mais de um "
+            "anúncio parecido e ficar ambíguo, pergunte qual deles ele quer editar listando os títulos em `opcoes_botoes`.\n"
+            "   - Se uma página exigir `requires_auth=true` e `usuario_autenticado=false`, peça para entrar na conta primeiro.\n"
+            "   - Se não precisar mudar de página neste turno, deixe `navegar_para` como `null`.\n"
+        )
+
+    routes_section = (
+        f"\nPÁGINAS DO SITE QUE VOCÊ PODE ABRIR:\n{json.dumps(routes_summary, ensure_ascii=False, indent=2)}\n"
+        if routes_summary
+        else ""
+    )
 
     return f"""
 {manifest.persona}
@@ -229,7 +278,9 @@ REGRAS DE OURO DE ACESSIBILIDADE DO BALC:
 1. INFORMAÇÃO AOS POUCOS: Faça APENAS UMA pergunta ou apresente UMA decisão por resposta.
 2. CLAREZA: Use frases curtas, acolhedoras e sem jargões técnicos (máximo 2 a 3 frases).
 3. BOTÕES GIGANTES: Sempre sugira de 2 a 4 opções curtas em `opcoes_botoes` para que o usuário possa tocar, falar ou escrever.
-4. CONSULTORIA: Se houver contexto de mercado/referência abaixo e o usuário precisar decidir um valor ou plano, ajude-o com conselhos práticos e sugira opções claras em `opcoes_botoes`.
+4. CONSULTORIA E PREENCHIMENTO NATURAL:
+   - Se houver contexto de mercado/referência abaixo e o usuário precisar decidir um valor ou plano, ajude-o com conselhos práticos e sugira opções claras em `opcoes_botoes`.
+   - Quando um campo tiver `options`, converta a fala natural do usuário para o valor exato da lista (ex: "café" -> "CAFE"). Se um campo tiver `default`, não incomode o usuário perguntando por ele a menos que ele mencione.
 5. SEGURANÇA DE SENHA (ZERO-LEAK):
    - NUNCA peça para o usuário falar ou escrever a senha no chat comum.
    - Se o usuário quiser entrar na conta (ou se uma ação exigir `requires_auth=true` e `usuario_autenticado=false`), primeiro pergunte o identificador ({manifest.auth.identifier_label}).
@@ -237,14 +288,80 @@ REGRAS DE OURO DE ACESSIBILIDADE DO BALC:
 6. CONFIRMAÇÃO EXPLÍCITA (HUMAN-IN-THE-LOOP):
    - Quando todos os campos obrigatórios (`required=true`) da ação estiverem preenchidos em `dados_coletados_json`, NÃO execute direto!
    - Em vez disso, resuma os dados de forma simples, defina `modo_entrada="confirmacao"`, `opcoes_botoes=["Confirmar", "Alterar dados", "Cancelar"]` e `executar_acao_confirmada=false`.
-   - Somente quando o usuário confirmar explicitamente no turno seguinte ("Confirmar", "Sim", "Pode enviar"), defina `executar_acao_confirmada=true`.
+   - Somente quando o usuário confirmar explicitamente no turno seguinte ("Confirmar", "Sim", "Pode enviar"), defina `executar_acao_confirmada=true`.{routes_block}
 
 AÇÕES DISPONÍVEIS NESTE SITE:
 {json.dumps(actions_summary, ensure_ascii=False, indent=2)}
-
+{routes_section}
 CONTEXTO CONSULTIVO ATUAL:
 {consultative_context or "Nenhum dado prévio consultado neste turno."}
 """.strip()
+
+
+def _sanitize_route(raw_path: Optional[str]) -> Optional[str]:
+    """Permite apenas rotas relativas seguras da mesma origem (ex: '/mercado?q=soja')."""
+    if not raw_path or not isinstance(raw_path, str):
+        return None
+    cleaned = raw_path.strip()
+    if not cleaned.startswith("/") or cleaned.startswith("//"):
+        return None
+    if any(ch in cleaned for ch in ("\r", "\n")):
+        return None
+    return cleaned[:500]
+
+
+def _format_route_template(
+    template: Optional[str],
+    params: dict[str, Any],
+    items: Optional[list[dict[str, Any]]] = None,
+) -> Optional[str]:
+    """Substitui placeholders como {q} ou {id} na rota definida no manifesto."""
+    if not template:
+        return None
+    first_item = items[0] if items and isinstance(items[0], dict) else {}
+
+    path_part, sep, query_part = template.partition("?")
+
+    def _lookup(key: str) -> Optional[str]:
+        val = params.get(key)
+        if val is None or val == "":
+            val = first_item.get(key)
+        if val is None or val == "":
+            return None
+        return str(val).strip()
+
+    missing_path = False
+
+    def _replace_path(match: re.Match[str]) -> str:
+        nonlocal missing_path
+        val = _lookup(match.group(1))
+        if not val:
+            missing_path = True
+            return ""
+        return quote(val, safe="")
+
+    resolved_path = re.sub(r"\{([a-zA-Z0-9_]+)\}", _replace_path, path_part)
+    if missing_path:
+        return None
+
+    if not sep:
+        return _sanitize_route(resolved_path)
+
+    missing_query = False
+
+    def _replace_query(match: re.Match[str]) -> str:
+        nonlocal missing_query
+        val = _lookup(match.group(1))
+        if not val:
+            missing_query = True
+            return ""
+        return quote_plus(val)
+
+    resolved_query = re.sub(r"\{([a-zA-Z0-9_]+)\}", _replace_query, query_part)
+    if missing_query:
+        return _sanitize_route(resolved_path)
+
+    return _sanitize_route(f"{resolved_path}?{resolved_query}")
 
 
 def _parse_collected_json(
@@ -345,6 +462,7 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
         f"- modo_entrada_anterior: {req.modo_entrada_anterior}\n"
         f"- acao_atual: {req.acao_atual}\n"
         f"- dados_coletados: {json.dumps(req.dados_coletados, ensure_ascii=False)}\n"
+        f"- contexto_site: {json.dumps(req.contexto_site, ensure_ascii=False)}\n"
         f"- historico_recente: {json.dumps(recent_history, ensure_ascii=False)}\n\n"
         f"MENSAGEM ATUAL DO USUÁRIO:\n{req.texto_usuario}"
     )
@@ -361,6 +479,7 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
     )
 
     target_action = find_action(manifest, decision.acao_atual)
+    llm_nav = _sanitize_route(decision.navegar_para)
 
     # Bloqueio determinístico de autenticação para ações protegidas
     if target_action and target_action.requires_auth and not is_authenticated:
@@ -377,6 +496,7 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
                 dados_coletados=dados_atualizados,
                 acao_concluida=False,
                 itens_catalogo=[],
+                navegar_para=None,
                 origem_motor=provider_used,
             )
 
@@ -396,6 +516,7 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
                     dados_coletados=sanitized_dados,
                     acao_concluida=False,
                     itens_catalogo=[],
+                    navegar_para=llm_nav,
                     origem_motor=provider_used,
                 )
             resumo = ", ".join(f"{k}: {v}" for k, v in sanitized_dados.items())
@@ -410,11 +531,17 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
                 dados_coletados=sanitized_dados,
                 acao_concluida=False,
                 itens_catalogo=[],
+                navegar_para=llm_nav,
                 origem_motor=provider_used,
             )
 
         ok, itens, feedback = await execute_client_action(
             manifest, target_action, sanitized_dados, req.token_usuario
+        )
+        post_nav = (
+            _format_route_template(target_action.success_route, sanitized_dados, itens)
+            if ok
+            else llm_nav
         )
         return BalcResponse(
             mensagem_balconista=feedback,
@@ -425,6 +552,7 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
             dados_coletados={} if ok else dados_atualizados,
             acao_concluida=ok,
             itens_catalogo=itens,
+            navegar_para=post_nav,
             origem_motor=provider_used,
         )
 
@@ -433,6 +561,15 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
         if not missing_labels:
             ok, itens, feedback = await execute_client_action(
                 manifest, target_action, sanitized_dados, req.token_usuario
+            )
+            get_nav = (
+                _format_route_template(
+                    target_action.success_route or target_action.site_route,
+                    sanitized_dados,
+                    itens,
+                )
+                if ok
+                else llm_nav
             )
             return BalcResponse(
                 mensagem_balconista=feedback,
@@ -443,6 +580,7 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
                 dados_coletados={},
                 acao_concluida=ok,
                 itens_catalogo=itens,
+                navegar_para=get_nav,
                 origem_motor=provider_used,
             )
 
@@ -455,6 +593,21 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
 
     acao_pendente_saida = req.acao_pendente if decision.acao_atual == "autenticar" else None
 
+    nav_saida = llm_nav
+    if (
+        not nav_saida
+        and modo_saida != "senha_cofre"
+        and target_action
+        and target_action.site_route
+        and req.acao_atual != target_action.id
+        and (not target_action.requires_auth or is_authenticated)
+    ):
+        nav_saida = _sanitize_route(target_action.site_route)
+
+    # Não redireciona a página enquanto o usuário precisa digitar a senha no Modo Cofre
+    if modo_saida == "senha_cofre":
+        nav_saida = None
+
     return BalcResponse(
         mensagem_balconista=decision.mensagem_balconista,
         modo_entrada=modo_saida,
@@ -465,5 +618,6 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
         identificador_login=identificador_saida,
         acao_concluida=False,
         itens_catalogo=[],
+        navegar_para=nav_saida,
         origem_motor=provider_used,
     )

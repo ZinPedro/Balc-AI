@@ -3,11 +3,13 @@ import { CatalogViewer } from './components/CatalogViewer';
 import {
   CheckIcon,
   CloseIcon,
+  MaximizeIcon,
   MicIcon,
   MoonIcon,
   PhoneIcon,
   PhoneOffIcon,
   SendIcon,
+  SidebarIcon,
   StopIcon,
   SunIcon,
   VolumeIcon,
@@ -45,8 +47,27 @@ export default function App() {
   const [identificadorLogin, setIdentificadorLogin] = useState('');
   const [historico, setHistorico] = useState([]);
 
-  // Autenticação isolada (token retornado diretamente do site cliente no Modo Cofre)
-  const [tokenUsuario, setTokenUsuario] = useState(null);
+  // Autenticação isolada (token retornado diretamente do site cliente no Modo Cofre ou sincronizado pelo host)
+  const tokenStorageKey = `balc_token_${siteId}`;
+  const [tokenUsuario, setTokenUsuario] = useState(() => {
+    try {
+      return sessionStorage.getItem(tokenStorageKey) || null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (tokenUsuario) {
+        sessionStorage.setItem(tokenStorageKey, tokenUsuario);
+      } else {
+        sessionStorage.removeItem(tokenStorageKey);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [tokenStorageKey, tokenUsuario]);
 
   // Catálogo 1 item por tela
   const [itensCatalogo, setItensCatalogo] = useState([]);
@@ -55,8 +76,26 @@ export default function App() {
   // Entrada de texto
   const [textoInput, setTextoInput] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [embedLayout, setEmbedLayout] = useState('modal'); // 'modal' | 'dock'
+  const [hostContext, setHostContext] = useState({});
 
   const chatEndRef = useRef(null);
+
+  const postToHost = useCallback(
+    (payload) => {
+      if (!isEmbedded || !window.parent || window.parent === window) return;
+      let targetOrigin = '*';
+      if (document.referrer) {
+        try {
+          targetOrigin = new URL(document.referrer).origin;
+        } catch {
+          targetOrigin = '*';
+        }
+      }
+      window.parent.postMessage(payload, targetOrigin);
+    },
+    [isEmbedded]
+  );
 
   useEffect(() => {
     const root = document.documentElement;
@@ -128,6 +167,7 @@ export default function App() {
               overrideState.modoEntradaAnterior !== undefined
                 ? overrideState.modoEntradaAnterior
                 : modoEntrada,
+            contexto_site: hostContext,
           }),
         });
 
@@ -167,6 +207,14 @@ export default function App() {
         } else {
           setMostrarCatalogo(false);
         }
+
+        if (data.navegar_para && typeof data.navegar_para === 'string') {
+          postToHost({
+            type: 'BALC_NAVIGATE',
+            url: data.navegar_para,
+            dock: true,
+          });
+        }
       } catch (err) {
         setMensagens((prev) => prev.filter((m) => m.id !== userMsg.id));
         if (typedBeforeSend.trim() === clean) {
@@ -177,7 +225,7 @@ export default function App() {
         setEnviando(false);
       }
     },
-    [acaoAtual, acaoPendente, dadosColetados, enviando, historico, modoEntrada, siteId, textoInput, tokenUsuario]
+    [acaoAtual, acaoPendente, dadosColetados, enviando, historico, hostContext, modoEntrada, postToHost, siteId, textoInput, tokenUsuario]
   );
 
   const {
@@ -326,11 +374,19 @@ export default function App() {
     }
   }
 
-  function handleVaultSuccess(token) {
+  function handleVaultSuccess(token, authData) {
     const pendingAction = acaoPendente;
     setTokenUsuario(token);
     setModoEntrada('normal');
     setAcaoPendente(null);
+
+    if (authData && typeof authData === 'object') {
+      postToHost({
+        type: 'BALC_AUTH_SYNC',
+        payload: { ...authData, token },
+      });
+    }
+
     sendMessage('Entrei na minha conta com sucesso.', {
       acaoAtual: pendingAction || null,
       acaoPendente: null,
@@ -362,16 +418,24 @@ export default function App() {
     setIsCallActive(false);
     stopListening();
     stopSpeaking();
-    let targetOrigin = '*';
-    if (document.referrer) {
-      try {
-        targetOrigin = new URL(document.referrer).origin;
-      } catch {
-        targetOrigin = '*';
-      }
-    }
-    window.parent.postMessage({ type: 'BALC_CLOSE' }, targetOrigin);
-  }, [stopListening, stopSpeaking]);
+    postToHost({ type: 'BALC_CLOSE' });
+  }, [postToHost, stopListening, stopSpeaking]);
+
+  const handleToggleLayout = useCallback(() => {
+    const nextMode = embedLayout === 'dock' ? 'modal' : 'dock';
+    setEmbedLayout(nextMode);
+    postToHost({ type: 'BALC_SET_LAYOUT', mode: nextMode });
+  }, [embedLayout, postToHost]);
+
+  const handleOpenCatalogItemInSite = useCallback(
+    (item) => {
+      const template = siteConfig?.item_detail_route;
+      if (!template || item?.id === undefined || item?.id === null) return;
+      const route = template.replace('{id}', encodeURIComponent(String(item.id)));
+      postToHost({ type: 'BALC_NAVIGATE', url: route, dock: true });
+    },
+    [postToHost, siteConfig?.item_detail_route]
+  );
 
   useEffect(() => {
     if (!isEmbedded) return;
@@ -384,20 +448,30 @@ export default function App() {
 
     const handleParentMessage = (event) => {
       if (event.source !== window.parent) return;
-      if (event.data && event.data.type === 'BALC_STOP_MEDIA') {
+      if (!event.data || typeof event.data !== 'object') return;
+      if (event.data.type === 'BALC_STOP_MEDIA') {
         setIsCallActive(false);
         stopListening();
         stopSpeaking();
+      } else if (event.data.type === 'BALC_LAYOUT_STATE') {
+        setEmbedLayout(event.data.mode === 'dock' ? 'dock' : 'modal');
+      } else if (event.data.type === 'BALC_HOST_AUTH') {
+        const nextToken = typeof event.data.token === 'string' && event.data.token ? event.data.token : null;
+        setTokenUsuario(nextToken);
+      } else if (event.data.type === 'BALC_HOST_CONTEXT') {
+        const nextCtx = event.data.context && typeof event.data.context === 'object' ? event.data.context : {};
+        setHostContext(nextCtx);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('message', handleParentMessage);
+    postToHost({ type: 'BALC_READY' });
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('message', handleParentMessage);
     };
-  }, [handleCloseEmbedded, isEmbedded, stopListening, stopSpeaking]);
+  }, [handleCloseEmbedded, isEmbedded, postToHost, stopListening, stopSpeaking]);
 
   function handleTextSubmit(e) {
     e.preventDefault();
@@ -409,7 +483,7 @@ export default function App() {
   );
 
   return (
-    <div className="balc-shell">
+    <div className="balc-shell" data-embedded={isEmbedded ? 'true' : undefined}>
       <header className="balc-header">
         <div className="balc-brand">
           <strong className="balc-brand-title">
@@ -471,15 +545,35 @@ export default function App() {
           </button>
 
           {isEmbedded && (
-            <button
-              type="button"
-              className="balc-icon-btn"
-              onClick={handleCloseEmbedded}
-              aria-label="Voltar ao site normal"
-              title="Voltar ao site normal"
-            >
-              <CloseIcon size={20} />
-            </button>
+            <>
+              <button
+                type="button"
+                className={`balc-icon-btn ${embedLayout === 'dock' ? 'active' : ''}`}
+                onClick={handleToggleLayout}
+                aria-label={
+                  embedLayout === 'dock'
+                    ? 'Expandir BALC no centro da tela'
+                    : 'Fixar BALC na lateral para ver o site'
+                }
+                title={
+                  embedLayout === 'dock'
+                    ? 'Expandir modal no centro'
+                    : 'Encaixar na lateral (ver site junto)'
+                }
+              >
+                {embedLayout === 'dock' ? <MaximizeIcon size={20} /> : <SidebarIcon size={20} />}
+              </button>
+
+              <button
+                type="button"
+                className="balc-icon-btn"
+                onClick={handleCloseEmbedded}
+                aria-label="Voltar ao site normal"
+                title="Voltar ao site normal"
+              >
+                <CloseIcon size={20} />
+              </button>
+            </>
           )}
         </div>
       </header>
@@ -493,8 +587,15 @@ export default function App() {
       {mostrarCatalogo ? (
         <CatalogViewer
           items={itensCatalogo}
+          apiBaseUrl={siteConfig?.api_base_url || ''}
           onBackToChat={() => setMostrarCatalogo(false)}
+          onOpenInSite={
+            isEmbedded && siteConfig?.item_detail_route ? handleOpenCatalogItemInSite : undefined
+          }
           onSelectItem={(item) => {
+            if (isEmbedded && siteConfig?.item_detail_route) {
+              handleOpenCatalogItemInSite(item);
+            }
             setMostrarCatalogo(false);
             sendMessage(`Quero saber mais sobre ${item.titulo || item.nome || 'este item'}`);
           }}
