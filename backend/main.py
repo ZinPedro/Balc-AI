@@ -233,22 +233,81 @@ class STTRequest(BaseModel):
     mime_type: str = Field(default="audio/webm", max_length=64)
 
 
+_stt_gemini_client_cache: dict[str, object] = {}
+
+
+def _get_stt_gemini_client(api_key: str):
+    if api_key not in _stt_gemini_client_cache:
+        from google import genai
+
+        _stt_gemini_client_cache[api_key] = genai.Client(
+            api_key=api_key,
+            http_options=genai_types.HttpOptions(
+                timeout=20_000,
+                retry_options=genai_types.HttpRetryOptions(attempts=1),
+            ),
+        )
+    return _stt_gemini_client_cache[api_key]
+
+
+def _mime_to_extension(mime_type: str) -> str:
+    mapping = {
+        "audio/webm": "webm",
+        "audio/ogg": "ogg",
+        "audio/mp4": "mp4",
+        "audio/mpeg": "mp3",
+        "audio/mp3": "mp3",
+        "audio/wav": "wav",
+        "audio/x-wav": "wav",
+        "audio/flac": "flac",
+    }
+    return mapping.get(mime_type, "webm")
+
+
+async def _transcribe_with_groq(api_key: str, audio_bytes: bytes, mime_type: str) -> str:
+    import httpx
+
+    ext = _mime_to_extension(mime_type)
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        resp = await client.post(
+            "https://api.groq.com/openai/v1/audio/transcriptions",
+            headers={"Authorization": f"Bearer {api_key}"},
+            data={
+                "model": os.getenv("BALC_GROQ_STT_MODEL", "whisper-large-v3-turbo"),
+                "language": "pt",
+                "response_format": "json",
+            },
+            files={"file": (f"audio.{ext}", audio_bytes, mime_type)},
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        return (payload.get("text") or "").strip()
+
+
 def _transcribe_audio_sync(api_key: str, audio_bytes: bytes, mime_type: str) -> str:
-    client = _get_gemini_client(api_key)
+    client = _get_stt_gemini_client(api_key)
     last_error: Exception | None = None
+    prompt = (
+        "Transcreva exatamente o que foi falado neste áudio em português do Brasil.\n"
+        "REGRAS OBRIGATÓRIAS:\n"
+        "- Se o áudio contiver apenas silêncio, ruído de fundo, chiado ou nenhuma fala humana clara, "
+        "responda EXATAMENTE: [[SILENCIO]]\n"
+        "- NUNCA invente, complete ou crie frases que não estejam claramente faladas no áudio.\n"
+        "- Retorne apenas o texto transcrito (ou [[SILENCIO]]), sem aspas nem comentários."
+    )
     for model_name in _get_gemini_model_chain():
         try:
             resp = client.models.generate_content(
                 model=model_name,
                 contents=[
-                    (
-                        "Transcreva exatamente o que foi falado neste áudio em português do Brasil. "
-                        "Retorne apenas o texto transcrito, sem aspas nem comentários."
-                    ),
+                    prompt,
                     genai_types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
                 ],
             )
-            return (resp.text or "").strip()
+            text = (resp.text or "").strip()
+            if "[[SILENCIO]]" in text.upper() or text.upper() == "SILENCIO":
+                return ""
+            return text
         except Exception as exc:
             logger.warning("Falha na transcrição STT com modelo '%s': %s", model_name, exc)
             last_error = exc
@@ -257,12 +316,16 @@ def _transcribe_audio_sync(api_key: str, audio_bytes: bytes, mime_type: str) -> 
 
 @app.post("/balc/stt", dependencies=[Depends(limit_tts)])
 async def speech_to_text(req: STTRequest):
-    """Transcreve áudio gravado pelo navegador (fallback para Firefox/Safari sem Web Speech API)."""
+    """Transcreve áudio gravado pelo navegador (fallback para navegadores/ambientes sem Web Speech API)."""
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not gemini_key or gemini_key.startswith("sua_chave"):
+    has_groq = bool(groq_key and not groq_key.startswith("sua_chave"))
+    has_gemini = bool(gemini_key and not gemini_key.startswith("sua_chave"))
+
+    if not has_groq and not has_gemini:
         raise HTTPException(
             status_code=503,
-            detail="Transcrição de áudio no servidor indisponível (GEMINI_API_KEY não configurada).",
+            detail="Transcrição de áudio no servidor indisponível (configure GROQ_API_KEY ou GEMINI_API_KEY).",
         )
 
     base_mime = req.mime_type.split(";", 1)[0].strip().lower()
@@ -277,13 +340,26 @@ async def speech_to_text(req: STTRequest):
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="Áudio vazio.")
 
-    try:
-        transcript = await asyncio.to_thread(_transcribe_audio_sync, gemini_key, audio_bytes, base_mime)
-    except Exception:
-        logger.exception("Erro ao transcrever áudio no endpoint /balc/stt")
-        raise HTTPException(
-            status_code=502,
-            detail="Não foi possível transcrever sua fala agora. Tente novamente.",
-        )
+    errors: list[str] = []
 
-    return {"transcript": transcript}
+    if has_groq:
+        try:
+            transcript = await _transcribe_with_groq(groq_key, audio_bytes, base_mime)
+            return {"transcript": transcript}
+        except Exception as exc:
+            logger.warning("Falha no STT via Groq Whisper: %s", exc)
+            errors.append(f"groq: {exc}")
+
+    if has_gemini:
+        try:
+            transcript = await asyncio.to_thread(_transcribe_audio_sync, gemini_key, audio_bytes, base_mime)
+            return {"transcript": transcript}
+        except Exception as exc:
+            logger.exception("Erro ao transcrever áudio via Gemini no endpoint /balc/stt")
+            errors.append(f"gemini: {exc}")
+
+    logger.error("Todos os provedores STT falharam: %s", "; ".join(errors))
+    raise HTTPException(
+        status_code=502,
+        detail="Não foi possível transcrever sua fala agora. Tente novamente.",
+    )

@@ -231,6 +231,7 @@ export default function App() {
   const {
     isSupported,
     isListening,
+    isTranscribing,
     isSpeaking,
     speakingId,
     voiceError,
@@ -314,6 +315,7 @@ export default function App() {
     if (
       !isCallActive ||
       isListening ||
+      isTranscribing ||
       isSpeaking ||
       enviando ||
       loadingConfig ||
@@ -328,7 +330,7 @@ export default function App() {
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [isCallActive, isListening, isSpeaking, enviando, loadingConfig, modoEntrada, voiceError, startListening]);
+  }, [isCallActive, isListening, isTranscribing, isSpeaking, enviando, loadingConfig, modoEntrada, voiceError, startListening]);
 
   const speakFromIndex = useCallback(
     (startIndex) => {
@@ -727,21 +729,23 @@ export default function App() {
                     }
                     toggleListening();
                   }}
-                  disabled={enviando || !isSupported}
+                  disabled={enviando || isTranscribing || !isSupported}
                 >
                   {isListening ? <StopIcon size={24} /> : <MicIcon size={24} />}
                   <span>
-                    {isCallActive
-                      ? isSpeaking
-                        ? 'BALC falando... Toque para interromper'
-                        : enviando
-                          ? 'BALC pensando...'
-                          : isListening
-                            ? 'Ligação ativa — ouvindo você...'
-                            : 'Ligação ativa — toque para falar'
-                      : isListening
-                        ? 'Ouvindo você... Toque para parar'
-                        : 'Toque aqui para Falar'}
+                    {isTranscribing
+                      ? 'Transcrevendo sua fala...'
+                      : isCallActive
+                        ? isSpeaking
+                          ? 'BALC falando... Toque para interromper'
+                          : enviando
+                            ? 'BALC pensando...'
+                            : isListening
+                              ? 'Ligação ativa — ouvindo você...'
+                              : 'Ligação ativa — toque para falar'
+                        : isListening
+                          ? 'Ouvindo você... Toque para parar'
+                          : 'Toque aqui para Falar'}
                   </span>
                 </button>
 

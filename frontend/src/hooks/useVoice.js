@@ -41,6 +41,7 @@ const BALC_API_URL = import.meta.env.VITE_BALC_API_URL || 'http://localhost:8001
  */
 export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
   const [isListening, setIsListening] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speakingId, setSpeakingId] = useState(null);
   const [voiceError, setVoiceError] = useState('');
@@ -49,6 +50,13 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
   const mediaRecorderRef = useRef(null);
   const mediaStreamRef = useRef(null);
   const audioChunksRef = useRef([]);
+  const activeModeRef = useRef(null); // 'speech' | 'recorder' | null
+  const userStoppedRef = useRef(false);
+  const audioContextRef = useRef(null);
+  const vadIntervalRef = useRef(null);
+  const vadSilenceTimeoutRef = useRef(false);
+  const hasSpokenRef = useRef(true);
+  const gotSpeechResultRef = useRef(false);
   const bestVoiceRef = useRef(null);
   const audioRef = useRef(null);
   const onTranscriptRef = useRef(onTranscript);
@@ -174,8 +182,17 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
         } catch {
           // ignora erro ao abortar
         }
-        setIsListening(false);
       }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        userStoppedRef.current = true;
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignora
+        }
+      }
+      activeModeRef.current = null;
+      setIsListening(false);
 
       stopSpeaking();
       const sessionId = speakSessionRef.current;
@@ -228,6 +245,18 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
   );
 
   const cleanupMediaStream = useCallback(() => {
+    if (vadIntervalRef.current) {
+      clearInterval(vadIntervalRef.current);
+      vadIntervalRef.current = null;
+    }
+    if (audioContextRef.current) {
+      try {
+        void audioContextRef.current.close();
+      } catch {
+        // ignora
+      }
+      audioContextRef.current = null;
+    }
     if (mediaStreamRef.current) {
       mediaStreamRef.current.getTracks().forEach((track) => {
         try {
@@ -241,6 +270,9 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
   }, []);
 
   const stopListening = useCallback(() => {
+    userStoppedRef.current = true;
+    activeModeRef.current = null;
+
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
@@ -261,8 +293,32 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
   }, [cleanupMediaStream]);
 
   const startMediaRecorderFallback = useCallback(async () => {
+    activeModeRef.current = 'recorder';
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+      } catch (constraintErr) {
+        if (constraintErr?.name === 'OverconstrainedError') {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } else {
+          throw constraintErr;
+        }
+      }
+
+      if (userStoppedRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        activeModeRef.current = null;
+        setIsListening(false);
+        return;
+      }
+
       mediaStreamRef.current = stream;
       audioChunksRef.current = [];
 
@@ -271,6 +327,65 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
       const recorder = chosenType ? new MediaRecorder(stream, { mimeType: chosenType }) : new MediaRecorder(stream);
       mediaRecorderRef.current = recorder;
 
+      // Configura detecção automática de silêncio (VAD) para parar quando o usuário terminar de falar
+      const AudioCtx = typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null;
+      if (AudioCtx) {
+        try {
+          const ctx = new AudioCtx();
+          if (ctx.state === 'suspended') {
+            await ctx.resume();
+          }
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 1024;
+          source.connect(analyser);
+          audioContextRef.current = ctx;
+
+          const dataArray = new Float32Array(analyser.fftSize);
+          const startedAt = Date.now();
+          let lastSpeechAt = startedAt;
+          let speechFrames = 0;
+          let peakRms = 0;
+          vadSilenceTimeoutRef.current = false;
+          hasSpokenRef.current = false;
+
+          vadIntervalRef.current = setInterval(() => {
+            if (!mediaRecorderRef.current || mediaRecorderRef.current.state !== 'recording') return;
+
+            analyser.getFloatTimeDomainData(dataArray);
+            let sumSquares = 0;
+            for (let i = 0; i < dataArray.length; i += 1) {
+              sumSquares += dataArray[i] * dataArray[i];
+            }
+            const rms = Math.sqrt(sumSquares / dataArray.length);
+            if (rms > peakRms) peakRms = rms;
+            const now = Date.now();
+
+            if (now - startedAt > 250 && rms > 0.01) {
+              speechFrames += 1;
+              if (speechFrames >= 2) {
+                hasSpokenRef.current = true;
+                lastSpeechAt = now;
+              }
+            } else if (hasSpokenRef.current && now - lastSpeechAt >= 1400) {
+              stopListening();
+            } else if (!hasSpokenRef.current && now - startedAt >= 8000) {
+              vadSilenceTimeoutRef.current = true;
+              stopListening();
+            }
+          }, 100);
+
+          recorder._getPeakRms = () => peakRms;
+        } catch {
+          // Se AudioContext falhar, segue gravação manual pelo botão Parar
+          vadSilenceTimeoutRef.current = false;
+          hasSpokenRef.current = true;
+        }
+      } else {
+        vadSilenceTimeoutRef.current = false;
+        hasSpokenRef.current = true;
+      }
+
       recorder.ondataavailable = (event) => {
         if (event.data && event.data.size > 0) {
           audioChunksRef.current.push(event.data);
@@ -278,17 +393,28 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
       };
 
       recorder.onstop = async () => {
+        const timedOutSilent = vadSilenceTimeoutRef.current && !hasSpokenRef.current;
+        const peakRms = typeof recorder._getPeakRms === 'function' ? recorder._getPeakRms() : null;
         cleanupMediaStream();
+        activeModeRef.current = null;
         setIsListening(false);
 
         const chunks = audioChunksRef.current;
         audioChunksRef.current = [];
         if (!chunks.length) return;
 
+        if (timedOutSilent || (peakRms !== null && peakRms < 0.002)) {
+          console.warn('[BALC voz] Áudio mudo/silencioso detectado:', { peakRms, timedOutSilent });
+          setVoiceError('O microfone não captou som. Verifique se está liberado e não está mudo no navegador/sistema.');
+          return;
+        }
+
         const mimeType = recorder.mimeType || chosenType || 'audio/webm';
         const blob = new Blob(chunks, { type: mimeType });
+        console.info('[BALC voz] Enviando áudio para /balc/stt:', { mimeType, bytes: blob.size, peakRms });
         if (blob.size < 256) return;
 
+        setIsTranscribing(true);
         try {
           const base64 = await new Promise((resolve, reject) => {
             const reader = new FileReader();
@@ -307,7 +433,8 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
             body: JSON.stringify({ audio_base64: base64, mime_type: mimeType }),
           });
           if (!resp.ok) {
-            throw new Error('Não consegui entender sua fala agora.');
+            const errPayload = await resp.json().catch(() => null);
+            throw new Error(errPayload?.detail || 'Não consegui entender sua fala agora.');
           }
           const data = await resp.json();
           const transcript = (data?.transcript || '').trim();
@@ -317,20 +444,27 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
             setVoiceError('Não ouvi nenhuma fala. Tente falar mais perto do microfone.');
           }
         } catch (err) {
+          console.warn('[BALC voz] Falha no STT:', err);
           setVoiceError(err?.message || 'Não consegui transcrever sua fala agora.');
+        } finally {
+          setIsTranscribing(false);
         }
       };
 
-      recorder.onerror = () => {
+      recorder.onerror = (event) => {
+        console.warn('[BALC voz] MediaRecorder error:', event);
         cleanupMediaStream();
+        activeModeRef.current = null;
         setIsListening(false);
         setVoiceError('Não foi possível gravar pelo microfone neste navegador.');
       };
 
-      recorder.start();
+      recorder.start(250);
       setIsListening(true);
     } catch (err) {
+      console.warn('[BALC voz] getUserMedia/MediaRecorder error:', err?.name, err?.message);
       cleanupMediaStream();
+      activeModeRef.current = null;
       setIsListening(false);
       if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
         setVoiceError('Permita o uso do microfone no navegador para falar com o BALC.');
@@ -340,7 +474,7 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
         setVoiceError('Não foi possível acessar o microfone agora.');
       }
     }
-  }, [cleanupMediaStream]);
+  }, [cleanupMediaStream, stopListening]);
 
   const startListening = useCallback(() => {
     setVoiceError('');
@@ -350,7 +484,10 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
       return;
     }
 
-    if (isListening) return;
+    if (isListening || isTranscribing) return;
+
+    userStoppedRef.current = false;
+    gotSpeechResultRef.current = false;
 
     // Trava anti-eco: silencia o BALC antes de abrir o microfone
     stopSpeaking();
@@ -360,6 +497,7 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
       return;
     }
 
+    activeModeRef.current = 'speech';
     const recognition = new SpeechRecognition();
     recognition.lang = 'pt-BR';
     recognition.interimResults = false;
@@ -367,11 +505,14 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
     recognition.maxAlternatives = 1;
 
     recognition.onstart = () => {
+      if (activeModeRef.current !== 'speech') return;
       setIsListening(true);
     };
 
     recognition.onresult = (event) => {
       const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      gotSpeechResultRef.current = Boolean(transcript);
+      activeModeRef.current = null;
       setIsListening(false);
       if (transcript && onTranscriptRef.current) {
         onTranscriptRef.current(transcript);
@@ -379,29 +520,57 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
     };
 
     recognition.onerror = (event) => {
+      if (activeModeRef.current !== 'speech') return;
+      console.warn('[BALC voz] SpeechRecognition error:', event.error);
+
+      if (
+        (event.error === 'network' ||
+          event.error === 'service-not-allowed' ||
+          event.error === 'language-not-supported') &&
+        hasMediaRecorder
+      ) {
+        activeModeRef.current = 'recorder';
+        void startMediaRecorderFallback();
+        return;
+      }
+
+      activeModeRef.current = null;
       setIsListening(false);
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+      if (event.error === 'not-allowed') {
         setVoiceError('Permita o uso do microfone no navegador para falar com o BALC.');
       } else if (event.error === 'audio-capture') {
         setVoiceError('Nenhum microfone foi encontrado ou está em uso por outro programa.');
-      } else if (event.error === 'network' && hasMediaRecorder) {
-        void startMediaRecorderFallback();
-      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+      } else if (event.error === 'no-speech') {
+        setVoiceError('Não ouvi nenhuma fala. Verifique se o microfone não está mudo no sistema.');
+      } else if (event.error !== 'aborted') {
         setVoiceError('Não consegui ouvir direito. Tente falar novamente ou toque em um botão.');
       }
     };
 
     recognition.onend = () => {
-      setIsListening(false);
+      if (activeModeRef.current === 'speech') {
+        activeModeRef.current = null;
+        setIsListening(false);
+        if (!gotSpeechResultRef.current && !userStoppedRef.current) {
+          setVoiceError('Não ouvi nenhuma fala. Verifique se o microfone não está mudo no sistema.');
+        }
+      }
     };
 
     recognitionRef.current = recognition;
     try {
       recognition.start();
-    } catch {
-      // ignora se já estiver iniciando
+    } catch (err) {
+      console.warn('[BALC voz] recognition.start() falhou:', err);
+      if (hasMediaRecorder) {
+        activeModeRef.current = 'recorder';
+        void startMediaRecorderFallback();
+      } else {
+        activeModeRef.current = null;
+        setIsListening(false);
+      }
     }
-  }, [SpeechRecognition, hasMediaRecorder, isListening, isSupported, startMediaRecorderFallback, stopSpeaking]);
+  }, [SpeechRecognition, hasMediaRecorder, isListening, isSupported, isTranscribing, startMediaRecorderFallback, stopSpeaking]);
 
   const toggleListening = useCallback(() => {
     if (isListening) {
@@ -413,6 +582,8 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
 
   useEffect(() => {
     return () => {
+      userStoppedRef.current = true;
+      activeModeRef.current = null;
       stopSpeaking();
       if (recognitionRef.current) {
         try {
@@ -435,6 +606,7 @@ export function useVoice({ onTranscript, voice = 'pt-BR-FranciscaNeural' }) {
   return {
     isSupported,
     isListening,
+    isTranscribing,
     isSpeaking,
     speakingId,
     voiceError,
