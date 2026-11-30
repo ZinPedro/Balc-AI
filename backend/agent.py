@@ -499,7 +499,11 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
                 return BalcResponse(
                     mensagem_balconista=feedback,
                     modo_entrada="normal",
-                    opcoes_botoes=manifest.initial_options or ["Começar de novo"],
+                    opcoes_botoes=(
+                        (manifest.initial_options or ["Começar de novo"])
+                        if ok
+                        else ["Corrigir dado", "Cancelar"]
+                    ),
                     acao_atual=None if ok else active_action.id,
                     acao_pendente=None,
                     dados_coletados={} if ok else req.dados_coletados,
@@ -743,7 +747,11 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
         return BalcResponse(
             mensagem_balconista=feedback,
             modo_entrada="normal",
-            opcoes_botoes=manifest.initial_options or ["Começar de novo"],
+            opcoes_botoes=(
+                (manifest.initial_options or ["Começar de novo"])
+                if ok
+                else ["Corrigir dado", "Cancelar"]
+            ),
             acao_atual=None if ok else decision.acao_atual,
             acao_pendente=None,
             dados_coletados={} if ok else dados_atualizados,

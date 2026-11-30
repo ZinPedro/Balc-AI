@@ -158,14 +158,14 @@
           "label": "Subtipo / Variedade",
           "type": "string",
           "required": true,
-          "description": "Subtipo ou variedade do grão (ex: Convencional, Transgênica, Arábica, Conilon, Tipo 1)."
+          "description": "OBRIGATÓRIO usar o código exato conforme a cultura escolhida! SOJA: EXPORTACAO_TRANSGENICA, CONVENCIONAL_NAO_TRANSGENICA, INDUSTRIA_ESMAGAMENTO, SEMENTE, OUTRO. MILHO: AMARELO_DURO_EXPORTACAO, COMERCIAL_RACAO, BRANCO_CANJICA, PIPOCA, SILAGEM_GRAO_UMIDO, OUTRO. CAFE: ARABICA_TIPO6_DURA, ARABICA_MOLE_ESPECIAL, ARABICA_RIADA_RIO, CONILON_ROBUSTA, COCO_NATURAL, OUTRO. TRIGO: PAO_TIPO1, MELHORADOR, BRANDO_BISCOITO, RACAO_OUTROS, OUTRO. OUTRO: OUTRO. Mostre nomes legíveis em opcoes_botoes (ex: 'Arábica Tipo 6 / Dura') e salve o código exato em dados_coletados_json (ex: 'ARABICA_TIPO6_DURA')."
         },
         {
           "name": "safra",
           "label": "Safra",
           "type": "string",
           "required": true,
-          "description": "Ano/período da safra (ex: 2025/2026 ou 2026)."
+          "description": "Formato obrigatório YYYY/YYYY consecutivo (ex: 2025/2026 ou 2026/2027)."
         },
         {
           "name": "embalagem",
