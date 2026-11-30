@@ -446,6 +446,22 @@ def _fallback_local_decision(req: BalcRequest, manifest: SiteManifest) -> BalcRe
     )
 
 
+def _error_recovery_state(
+    feedback: str,
+    action: SiteAction,
+    dados: dict[str, Any],
+) -> tuple[str, list[str], Optional[str], dict[str, Any]]:
+    """Define botões e estado adequados conforme o tipo de erro da API."""
+    lower = feedback.lower()
+    if "sessão expirou" in lower or "entrar na sua conta" in lower:
+        return "normal", ["Entrar na minha conta", "Voltar ao início"], None, {}
+    if "não consegui concluir agora" in lower:
+        return "confirmacao", ["Confirmar", "Alterar dados", "Cancelar"], action.id, dados
+    if not action.fields:
+        return "normal", ["Tentar novamente", "Voltar ao início"], None, {}
+    return "normal", ["Corrigir dado", "Cancelar"], action.id, dados
+
+
 async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcResponse:
     is_authenticated = bool(req.token_usuario and req.token_usuario.strip())
 
@@ -496,20 +512,32 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
                     if ok
                     else None
                 )
+                if ok:
+                    return BalcResponse(
+                        mensagem_balconista=feedback,
+                        modo_entrada="normal",
+                        opcoes_botoes=manifest.initial_options or ["Começar de novo"],
+                        acao_atual=None,
+                        acao_pendente=None,
+                        dados_coletados={},
+                        acao_concluida=True,
+                        itens_catalogo=itens,
+                        navegar_para=post_nav,
+                        origem_motor="fallback_local",
+                    )
+                err_modo, err_botoes, err_acao, err_dados = _error_recovery_state(
+                    feedback, active_action, req.dados_coletados
+                )
                 return BalcResponse(
                     mensagem_balconista=feedback,
-                    modo_entrada="normal",
-                    opcoes_botoes=(
-                        (manifest.initial_options or ["Começar de novo"])
-                        if ok
-                        else ["Corrigir dado", "Cancelar"]
-                    ),
-                    acao_atual=None if ok else active_action.id,
+                    modo_entrada=err_modo,
+                    opcoes_botoes=err_botoes,
+                    acao_atual=err_acao,
                     acao_pendente=None,
-                    dados_coletados={} if ok else req.dados_coletados,
-                    acao_concluida=ok,
+                    dados_coletados=err_dados,
+                    acao_concluida=False,
                     itens_catalogo=itens,
-                    navegar_para=post_nav,
+                    navegar_para=None,
                     origem_motor="fallback_local",
                 )
 
@@ -744,20 +772,32 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
             if ok
             else llm_nav
         )
+        if ok:
+            return BalcResponse(
+                mensagem_balconista=feedback,
+                modo_entrada="normal",
+                opcoes_botoes=manifest.initial_options or ["Começar de novo"],
+                acao_atual=None,
+                acao_pendente=None,
+                dados_coletados={},
+                acao_concluida=True,
+                itens_catalogo=itens,
+                navegar_para=post_nav,
+                origem_motor=provider_used,
+            )
+        err_modo, err_botoes, err_acao, err_dados = _error_recovery_state(
+            feedback, target_action, dados_atualizados
+        )
         return BalcResponse(
             mensagem_balconista=feedback,
-            modo_entrada="normal",
-            opcoes_botoes=(
-                (manifest.initial_options or ["Começar de novo"])
-                if ok
-                else ["Corrigir dado", "Cancelar"]
-            ),
-            acao_atual=None if ok else decision.acao_atual,
+            modo_entrada=err_modo,
+            opcoes_botoes=err_botoes,
+            acao_atual=err_acao,
             acao_pendente=None,
-            dados_coletados={} if ok else dados_atualizados,
-            acao_concluida=ok,
+            dados_coletados=err_dados,
+            acao_concluida=False,
             itens_catalogo=itens,
-            navegar_para=post_nav,
+            navegar_para=llm_nav,
             origem_motor=provider_used,
         )
 
