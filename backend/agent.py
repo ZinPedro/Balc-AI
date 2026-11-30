@@ -285,8 +285,9 @@ REGRAS DE OURO DE ACESSIBILIDADE DO BALC:
    - NUNCA peça para o usuário falar ou escrever a senha no chat comum.
    - Se o usuário quiser entrar na conta (ou se uma ação exigir `requires_auth=true` e `usuario_autenticado=false`), primeiro pergunte o identificador ({manifest.auth.identifier_label}).
    - Assim que ele informar o identificador, devolva `modo_entrada="senha_cofre"`, `acao_atual="autenticar"` e `identificador_login` preenchido, avisando: "Agora digite sua senha na caixa segura abaixo."
+   - Se o usuário quiser criar uma conta (`cadastrar_conta`), colete apenas os campos sem senha (`name`, `email`, `phone`, `intent`). Assim que todos estiverem em `dados_coletados_json`, NÃO peça confirmação nem senha no chat: devolva `modo_entrada="senha_cofre"`, `acao_atual="cadastrar_conta"` e `identificador_login` com o e-mail, avisando: "Agora crie sua senha (mínimo 8 caracteres) na caixa segura abaixo para finalizar seu cadastro."
 6. CONFIRMAÇÃO EXPLÍCITA (HUMAN-IN-THE-LOOP):
-   - Quando todos os campos obrigatórios (`required=true`) da ação estiverem preenchidos em `dados_coletados_json`, NÃO execute direto!
+   - Quando todos os campos obrigatórios (`required=true`) da ação estiverem preenchidos em `dados_coletados_json` (exceto `cadastrar_conta`, que vai direto para `senha_cofre`), NÃO execute direto!
    - Em vez disso, resuma os dados de forma simples, defina `modo_entrada="confirmacao"`, `opcoes_botoes=["Confirmar", "Alterar dados", "Cancelar"]` e `executar_acao_confirmada=false`.
    - Somente quando o usuário confirmar explicitamente no turno seguinte ("Confirmar", "Sim", "Pode enviar"), defina `executar_acao_confirmada=true`.{routes_block}
 
@@ -497,6 +498,86 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
                 acao_concluida=False,
                 itens_catalogo=[],
                 navegar_para=None,
+                origem_motor=provider_used,
+            )
+
+    # Bloqueio determinístico antes de coletar dados de anúncio se a conta não for vendedor habilitado
+    if (
+        target_action
+        and target_action.id == "criar_anuncio"
+        and is_authenticated
+        and isinstance(req.contexto_site, dict)
+        and "vendedorEstado" in req.contexto_site
+    ):
+        vendedor_estado = req.contexto_site.get("vendedorEstado")
+        if vendedor_estado != "HABILITADO":
+            if vendedor_estado == "PENDENTE":
+                msg = (
+                    "Sua solicitação de vendedor ainda está em análise. "
+                    "Assim que for aprovada, você poderá anunciar sua safra aqui!"
+                )
+                rota = "/perfil"
+                botoes = ["Ver meu perfil", "Buscar ofertas"]
+            elif vendedor_estado in ("SUSPENSO", "BANIDO"):
+                msg = (
+                    f"Sua conta de vendedor está com status {vendedor_estado.lower()} no momento. "
+                    "Vou abrir seu perfil para você verificar os detalhes."
+                )
+                rota = "/perfil"
+                botoes = ["Ver meu perfil", "Buscar ofertas"]
+            else:
+                msg = (
+                    "Antes de preencher os dados do lote, você precisa habilitar sua conta como vendedor. "
+                    "Vou abrir a tela de habilitação de vendedor para você agora!"
+                )
+                rota = "/habilitar-vendedor"
+                botoes = ["Buscar ofertas", "Entrar em outra conta"]
+
+            return BalcResponse(
+                mensagem_balconista=msg,
+                modo_entrada="normal",
+                opcoes_botoes=botoes,
+                acao_atual=None,
+                acao_pendente=None,
+                dados_coletados={},
+                acao_concluida=False,
+                itens_catalogo=[],
+                navegar_para=rota,
+                origem_motor=provider_used,
+            )
+
+    # Cadastro de conta nunca deve ser executado no backend sem senha: abre o cofre direto no frontend
+    if target_action and target_action.id == "cadastrar_conta":
+        sanitized_reg, missing_reg = sanitize_action_payload(target_action, dados_atualizados)
+        if not missing_reg:
+            email_reg = str(sanitized_reg.get("email") or "").strip()
+            return BalcResponse(
+                mensagem_balconista=(
+                    "Perfeito! Agora crie sua senha (mínimo de 8 caracteres) na caixa segura abaixo para finalizar seu cadastro."
+                ),
+                modo_entrada="senha_cofre",
+                opcoes_botoes=["Cancelar"],
+                acao_atual="cadastrar_conta",
+                acao_pendente=decision.acao_pendente,
+                identificador_login=email_reg or decision.identificador_login,
+                dados_coletados=sanitized_reg,
+                acao_concluida=False,
+                itens_catalogo=[],
+                navegar_para=None,
+                origem_motor=provider_used,
+            )
+        if decision.executar_acao_confirmada:
+            campos = ", ".join(missing_reg)
+            return BalcResponse(
+                mensagem_balconista=f"Para criar sua conta, ainda preciso saber: {campos}.",
+                modo_entrada="normal",
+                opcoes_botoes=["Cancelar"],
+                acao_atual="cadastrar_conta",
+                acao_pendente=decision.acao_pendente,
+                dados_coletados=sanitized_reg,
+                acao_concluida=False,
+                itens_catalogo=[],
+                navegar_para=llm_nav,
                 origem_motor=provider_used,
             )
 

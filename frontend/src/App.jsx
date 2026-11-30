@@ -377,10 +377,15 @@ export default function App() {
   }
 
   function handleVaultSuccess(token, authData) {
+    const wasRegister = acaoAtual === 'cadastrar_conta';
     const pendingAction = acaoPendente;
     setTokenUsuario(token);
     setModoEntrada('normal');
     setAcaoPendente(null);
+    if (wasRegister) {
+      setAcaoAtual(null);
+      setDadosColetados({});
+    }
 
     if (authData && typeof authData === 'object') {
       postToHost({
@@ -389,13 +394,17 @@ export default function App() {
       });
     }
 
-    sendMessage('Entrei na minha conta com sucesso.', {
-      acaoAtual: pendingAction || null,
-      acaoPendente: null,
-      usuarioAutenticado: true,
-      tokenUsuario: token,
-      modoEntradaAnterior: 'normal',
-    });
+    sendMessage(
+      wasRegister ? 'Criei minha conta e entrei com sucesso.' : 'Entrei na minha conta com sucesso.',
+      {
+        acaoAtual: pendingAction || null,
+        acaoPendente: null,
+        dadosColetados: wasRegister ? {} : undefined,
+        usuarioAutenticado: true,
+        tokenUsuario: token,
+        modoEntradaAnterior: 'normal',
+      }
+    );
   }
 
   function handleVaultCancel() {
@@ -681,6 +690,8 @@ export default function App() {
             <VaultInput
               siteConfig={siteConfig}
               identifier={identificadorLogin}
+              isRegister={acaoAtual === 'cadastrar_conta'}
+              registerPayload={dadosColetados}
               onSuccess={handleVaultSuccess}
               onCancel={handleVaultCancel}
             />

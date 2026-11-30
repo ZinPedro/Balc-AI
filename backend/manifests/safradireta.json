@@ -8,7 +8,8 @@
   "initial_options": [
     "Quero anunciar minha safra",
     "Quero buscar ofertas",
-    "Entrar na minha conta"
+    "Entrar na minha conta",
+    "Quero criar uma conta"
   ],
   "theme": {
     "accent_color": "#1b5e20",
@@ -17,6 +18,7 @@
   "auth": {
     "enabled": true,
     "login_endpoint": "/api/auth/login",
+    "register_endpoint": "/api/auth/register",
     "identifier_field": "email",
     "identifier_label": "seu e-mail",
     "password_field": "password",
@@ -189,6 +191,50 @@
           "type": "number",
           "required": true,
           "description": "Valor total do lote em reais (número maior que zero)."
+        }
+      ]
+    },
+    {
+      "id": "cadastrar_conta",
+      "name": "Criar conta no SafraDireta",
+      "description": "Coleta os dados básicos para criar uma conta de pessoa física no SafraDireta. A senha será digitada depois na caixa segura (senha_cofre).",
+      "requires_auth": false,
+      "endpoint": "/api/auth/register",
+      "method": "POST",
+      "site_route": "/cadastro",
+      "success_route": "/",
+      "default_payload": {
+        "acceptedTerms": true
+      },
+      "fields": [
+        {
+          "name": "name",
+          "label": "Nome completo",
+          "type": "string",
+          "required": true,
+          "description": "Nome completo da pessoa (mínimo 2 caracteres)."
+        },
+        {
+          "name": "email",
+          "label": "E-mail",
+          "type": "string",
+          "required": true,
+          "description": "Endereço de e-mail válido para acesso."
+        },
+        {
+          "name": "phone",
+          "label": "Telefone com DDD",
+          "type": "string",
+          "required": true,
+          "description": "Telefone brasileiro no formato +55DD9XXXXXXXX (ex: +5511999998888). Se o usuário informar sem +55, converta automaticamente adicionando +55 e removendo espaços/traços/parênteses."
+        },
+        {
+          "name": "intent",
+          "label": "Objetivo na plataforma",
+          "type": "string",
+          "required": true,
+          "options": ["buyer", "seller"],
+          "description": "Use 'buyer' se quiser comprar ofertas ou 'seller' se quiser vender/anunciar sua safra."
         }
       ]
     }

@@ -39,6 +39,7 @@ class SiteAction(BaseModel):
 class AuthConfig(BaseModel):
     enabled: bool = True
     login_endpoint: str = "/auth/login"
+    register_endpoint: Optional[str] = None
     identifier_field: str = "email"
     identifier_label: str = "seu e-mail ou telefone"
     password_field: str = "password"
