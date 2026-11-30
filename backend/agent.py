@@ -16,7 +16,7 @@ from http_executor import (
     find_action,
     sanitize_action_payload,
 )
-from schemas import BalcRequest, BalcResponse, LLMDecision, SiteManifest
+from schemas import BalcRequest, BalcResponse, LLMDecision, SiteAction, SiteManifest
 
 logger = logging.getLogger("balc.agent")
 
@@ -286,9 +286,10 @@ REGRAS DE OURO DE ACESSIBILIDADE DO BALC:
    - Se o usuário quiser entrar na conta (ou se uma ação exigir `requires_auth=true` e `usuario_autenticado=false`), primeiro pergunte o identificador ({manifest.auth.identifier_label}).
    - Assim que ele informar o identificador, devolva `modo_entrada="senha_cofre"`, `acao_atual="autenticar"` e `identificador_login` preenchido, avisando: "Agora digite sua senha na caixa segura abaixo."
    - Se o usuário quiser criar uma conta (`cadastrar_conta`), colete apenas os campos sem senha (`name`, `email`, `phone`, `intent`). Assim que todos estiverem em `dados_coletados_json`, NÃO peça confirmação nem senha no chat: devolva `modo_entrada="senha_cofre"`, `acao_atual="cadastrar_conta"` e `identificador_login` com o e-mail, avisando: "Agora crie sua senha (mínimo 8 caracteres) na caixa segura abaixo para finalizar seu cadastro."
-6. CONFIRMAÇÃO EXPLÍCITA (HUMAN-IN-THE-LOOP):
-   - Quando todos os campos obrigatórios (`required=true`) da ação estiverem preenchidos em `dados_coletados_json` (exceto `cadastrar_conta`, que vai direto para `senha_cofre`), NÃO execute direto!
-   - Em vez disso, resuma os dados de forma simples, defina `modo_entrada="confirmacao"`, `opcoes_botoes=["Confirmar", "Alterar dados", "Cancelar"]` e `executar_acao_confirmada=false`.
+6. CONFIRMAÇÃO EXPLÍCITA E CAMPOS OPCIONAIS (HUMAN-IN-THE-LOOP):
+   - Pergunte os campos da ação na ordem do manifesto, INCLUSIVE os campos opcionais (`required=false`), oferecendo o botão "Pular (deixar em branco)" em `opcoes_botoes` nos opcionais.
+   - Só avance para `modo_entrada="confirmacao"` depois que todos os obrigatórios (`required=true`) estiverem preenchidos e os opcionais tiverem sido perguntados (ou pulados pelo usuário).
+   - Quando estiver pronto para confirmar, resuma os dados de forma simples, defina `modo_entrada="confirmacao"`, `opcoes_botoes=["Confirmar", "Alterar dados", "Cancelar"]` e `executar_acao_confirmada=false`.
    - Somente quando o usuário confirmar explicitamente no turno seguinte ("Confirmar", "Sim", "Pode enviar"), defina `executar_acao_confirmada=true`.
    - Se o próximo campo a perguntar tiver `type="file"`, peça ao usuário para escolher/enviar o arquivo e defina `modo_entrada="arquivo"` (se for opcional, ofereça também a opção "Pular" em `opcoes_botoes`).
    - Em fluxos de edição ou envio de múltiplas fotos (`enviar_midia_anuncio`, `editar_perfil`), NUNCA encerre a edição sozinho após a primeira alteração: pergunte sempre se o usuário quer adicionar/alterar mais alguma coisa e só conclua quando ele disser que terminou.{routes_block}
@@ -462,6 +463,56 @@ def _error_recovery_state(
     return "normal", ["Corrigir dado", "Cancelar"], action.id, dados
 
 
+def _success_action_response(
+    manifest: SiteManifest,
+    action: SiteAction,
+    itens: list[dict[str, Any]],
+    feedback: str,
+    post_nav: Optional[str],
+    provider_used: str,
+) -> BalcResponse:
+    """Após criar um anúncio, encadeia direto para envio opcional de fotos/vídeos."""
+    if action.id in ("criar_anuncio", "criar_anuncio_animal") and itens:
+        created_id = itens[0].get("id") if isinstance(itens[0], dict) else None
+        media_action = find_action(manifest, "enviar_midia_anuncio")
+        if created_id and media_action:
+            return BalcResponse(
+                mensagem_balconista=(
+                    "Lote publicado com sucesso! Quer enviar fotos ou vídeos desse anúncio agora? "
+                    "Se preferir, clique em Pular (opcional) para concluir."
+                ),
+                modo_entrada="arquivo",
+                opcoes_botoes=["Pular (opcional)"],
+                acao_atual="enviar_midia_anuncio",
+                acao_pendente=None,
+                dados_coletados={"id": str(created_id)},
+                arquivo_campo={
+                    "name": "arquivo",
+                    "label": "Fotos ou vídeos do lote (opcional)",
+                    "accept": "image/*,video/*",
+                    "upload_endpoint": f"/api/vendedor/anuncios/{created_id}/midias",
+                    "required": False,
+                },
+                acao_concluida=True,
+                itens_catalogo=itens,
+                navegar_para=None,
+                origem_motor=provider_used,
+            )
+
+    return BalcResponse(
+        mensagem_balconista=feedback,
+        modo_entrada="normal",
+        opcoes_botoes=manifest.initial_options or ["Começar de novo"],
+        acao_atual=None,
+        acao_pendente=None,
+        dados_coletados={},
+        acao_concluida=True,
+        itens_catalogo=itens,
+        navegar_para=post_nav,
+        origem_motor=provider_used,
+    )
+
+
 async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcResponse:
     is_authenticated = bool(req.token_usuario and req.token_usuario.strip())
 
@@ -513,17 +564,8 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
                     else None
                 )
                 if ok:
-                    return BalcResponse(
-                        mensagem_balconista=feedback,
-                        modo_entrada="normal",
-                        opcoes_botoes=manifest.initial_options or ["Começar de novo"],
-                        acao_atual=None,
-                        acao_pendente=None,
-                        dados_coletados={},
-                        acao_concluida=True,
-                        itens_catalogo=itens,
-                        navegar_para=post_nav,
-                        origem_motor="fallback_local",
+                    return _success_action_response(
+                        manifest, active_action, itens, feedback, post_nav, "fallback_local"
                     )
                 err_modo, err_botoes, err_acao, err_dados = _error_recovery_state(
                     feedback, active_action, req.dados_coletados
@@ -680,7 +722,7 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
                 origem_motor=provider_used,
             )
 
-    # Quando o usuário conclui explicitamente o envio de mídias
+    # Quando o usuário conclui ou pula o envio de mídias (pular uma foto pula o grupo de fotos)
     if (
         req.acao_atual == "enviar_midia_anuncio"
         and req.texto_usuario.strip().lower().rstrip(".!") in {
@@ -691,6 +733,9 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
             "já terminei",
             "terminei",
             "só isso",
+            "pular este anexo opcional",
+            "pular (opcional)",
+            "pular",
             "nao",
             "não",
         }
@@ -773,17 +818,8 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
             else llm_nav
         )
         if ok:
-            return BalcResponse(
-                mensagem_balconista=feedback,
-                modo_entrada="normal",
-                opcoes_botoes=manifest.initial_options or ["Começar de novo"],
-                acao_atual=None,
-                acao_pendente=None,
-                dados_coletados={},
-                acao_concluida=True,
-                itens_catalogo=itens,
-                navegar_para=post_nav,
-                origem_motor=provider_used,
+            return _success_action_response(
+                manifest, target_action, itens, feedback, post_nav, provider_used
             )
         err_modo, err_botoes, err_acao, err_dados = _error_recovery_state(
             feedback, target_action, dados_atualizados

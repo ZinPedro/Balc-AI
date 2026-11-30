@@ -204,18 +204,25 @@
           "description": "Detalhes extras sobre qualidade, retirada ou observações do lote."
         },
         {
-          "name": "cidade",
-          "label": "Cidade",
-          "type": "string",
-          "required": true,
-          "description": "Nome oficial do município onde o lote está (ex: Campinas, Londrina, Uberaba)."
-        },
-        {
           "name": "uf",
           "label": "Estado (UF)",
           "type": "string",
           "required": true,
           "description": "Sigla do estado brasileiro com 2 letras maiúsculas (ex: SP, MG, PR, MT)."
+        },
+        {
+          "name": "cidade",
+          "label": "Cidade",
+          "type": "string",
+          "required": true,
+          "description": "Nome oficial do município onde o lote está (ex: Campinas, Londrina, Uberaba). Sugira cidades importantes da UF já escolhida em opcoes_botoes."
+        },
+        {
+          "name": "regiaoAproximada",
+          "label": "Região aproximada / Distrito (opcional)",
+          "type": "string",
+          "required": false,
+          "description": "Bairro rural, distrito ou região aproximada do lote (opcional)."
         },
         {
           "name": "precoTotal",
@@ -431,18 +438,25 @@
           "description": "Detalhes extras sobre sanidade, vacinação ou retirada."
         },
         {
-          "name": "cidade",
-          "label": "Cidade",
-          "type": "string",
-          "required": true,
-          "description": "Município onde os animais estão."
-        },
-        {
           "name": "uf",
           "label": "Estado (UF)",
           "type": "string",
           "required": true,
           "description": "Sigla do estado brasileiro com 2 letras maiúsculas (ex: GO, MS, MG)."
+        },
+        {
+          "name": "cidade",
+          "label": "Cidade",
+          "type": "string",
+          "required": true,
+          "description": "Município onde os animais estão. Sugira cidades importantes da UF já escolhida em opcoes_botoes."
+        },
+        {
+          "name": "regiaoAproximada",
+          "label": "Região aproximada / Distrito (opcional)",
+          "type": "string",
+          "required": false,
+          "description": "Bairro rural, distrito ou região aproximada do lote (opcional)."
         },
         {
           "name": "precoTotal",
