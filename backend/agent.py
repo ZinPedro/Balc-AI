@@ -494,7 +494,7 @@ def _success_action_response(
                     "required": False,
                 },
                 acao_concluida=True,
-                itens_catalogo=itens,
+                itens_catalogo=[],
                 navegar_para=None,
                 origem_motor=provider_used,
             )
@@ -507,7 +507,7 @@ def _success_action_response(
         acao_pendente=None,
         dados_coletados={},
         acao_concluida=True,
-        itens_catalogo=itens,
+        itens_catalogo=itens if action.method == "GET" else [],
         navegar_para=post_nav,
         origem_motor=provider_used,
     )

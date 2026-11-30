@@ -204,7 +204,12 @@ export default function App() {
           ].slice(-8)
         );
 
-        if (data.itens_catalogo && data.itens_catalogo.length > 0) {
+        if (
+          data.itens_catalogo &&
+          data.itens_catalogo.length > 0 &&
+          data.modo_entrada !== 'arquivo' &&
+          data.modo_entrada !== 'senha_cofre'
+        ) {
           setItensCatalogo(data.itens_catalogo);
           setMostrarCatalogo(true);
         } else {
