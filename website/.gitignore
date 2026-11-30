@@ -1,0 +1,25 @@
+# Credenciais
+.env
+.env.*
+*.pem
+*.key
+
+# Backups
+*backup*
+*.bak
+*.zip
+
+# Documentação interna
+ANALISE_TECNICA.md
+Guia_Deploy*.pdf
+
+# Dependências
+node_modules/
+
+# Ambiente de desenvolvimento
+.vscode/
+.vercel/
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
