@@ -290,7 +290,8 @@ REGRAS DE OURO DE ACESSIBILIDADE DO BALC:
    - Quando todos os campos obrigatórios (`required=true`) da ação estiverem preenchidos em `dados_coletados_json` (exceto `cadastrar_conta`, que vai direto para `senha_cofre`), NÃO execute direto!
    - Em vez disso, resuma os dados de forma simples, defina `modo_entrada="confirmacao"`, `opcoes_botoes=["Confirmar", "Alterar dados", "Cancelar"]` e `executar_acao_confirmada=false`.
    - Somente quando o usuário confirmar explicitamente no turno seguinte ("Confirmar", "Sim", "Pode enviar"), defina `executar_acao_confirmada=true`.
-   - Se o próximo campo a perguntar tiver `type="file"`, peça ao usuário para escolher/enviar o arquivo e defina `modo_entrada="arquivo"` (se for opcional, ofereça também a opção "Pular" em `opcoes_botoes`).{routes_block}
+   - Se o próximo campo a perguntar tiver `type="file"`, peça ao usuário para escolher/enviar o arquivo e defina `modo_entrada="arquivo"` (se for opcional, ofereça também a opção "Pular" em `opcoes_botoes`).
+   - Em fluxos de edição ou envio de múltiplas fotos (`enviar_midia_anuncio`, `editar_perfil`), NUNCA encerre a edição sozinho após a primeira alteração: pergunte sempre se o usuário quer adicionar/alterar mais alguma coisa e só conclua quando ele disser que terminou.{routes_block}
 
 AÇÕES DISPONÍVEIS NESTE SITE:
 {json.dumps(actions_summary, ensure_ascii=False, indent=2)}
@@ -647,15 +648,23 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
                 origem_motor=provider_used,
             )
 
-    # Quando FileUploadInput já fez o upload multipart direto para upload_endpoint, conclui sem reenviar JSON
+    # Quando o usuário conclui explicitamente o envio de mídias
     if (
-        target_action
-        and target_action.id == "enviar_midia_anuncio"
-        and dados_atualizados.get("arquivo")
-        and req.modo_entrada_anterior == "arquivo"
+        req.acao_atual == "enviar_midia_anuncio"
+        and req.texto_usuario.strip().lower().rstrip(".!") in {
+            "concluir edição",
+            "concluir",
+            "finalizar",
+            "pronto",
+            "já terminei",
+            "terminei",
+            "só isso",
+            "nao",
+            "não",
+        }
     ):
         return BalcResponse(
-            mensagem_balconista="Prontinho! Sua foto/vídeo foi enviado e anexado ao anúncio com sucesso.",
+            mensagem_balconista="Edição de mídias concluída! Todas as suas fotos/vídeos já estão no anúncio.",
             modo_entrada="normal",
             opcoes_botoes=manifest.initial_options or ["Ver meus anúncios", "Anunciar safra"],
             acao_atual=None,
@@ -663,7 +672,28 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
             dados_coletados={},
             acao_concluida=True,
             itens_catalogo=[],
-            navegar_para=target_action.success_route,
+            navegar_para="/meus-anuncios",
+            origem_motor="fallback_local",
+        )
+
+    # Quando FileUploadInput já fez o upload multipart direto para upload_endpoint, mantém na edição perguntando se quer enviar outra
+    if (
+        target_action
+        and target_action.id == "enviar_midia_anuncio"
+        and dados_atualizados.get("arquivo")
+        and req.modo_entrada_anterior == "arquivo"
+    ):
+        anuncio_id = dados_atualizados.get("id")
+        return BalcResponse(
+            mensagem_balconista="Foto/vídeo anexado ao anúncio! Quer enviar mais uma foto ou vídeo, ou já terminou?",
+            modo_entrada="normal",
+            opcoes_botoes=["Enviar outra foto/vídeo", "Concluir edição"],
+            acao_atual="enviar_midia_anuncio",
+            acao_pendente=None,
+            dados_coletados={"id": anuncio_id} if anuncio_id else {},
+            acao_concluida=False,
+            itens_catalogo=[],
+            navegar_para=None,
             origem_motor=provider_used,
         )
 
