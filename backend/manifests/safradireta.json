@@ -120,7 +120,7 @@
     {
       "id": "criar_anuncio",
       "name": "Publicar lote de grãos",
-      "description": "Ajuda o produtor rural a planejar o preço e publicar um novo lote agrícola no SafraDireta.",
+      "description": "Ajuda o produtor rural a preencher TODOS os campos de um novo lote agrícola no SafraDireta, um de cada vez, sem pular nenhum campo obrigatório.",
       "requires_auth": true,
       "endpoint": "/api/vendedor/anuncios",
       "method": "POST",
@@ -130,10 +130,6 @@
       "consultative_hint": "Se o produtor ainda não definiu o preço, consulte os anúncios ativos na plataforma para sugerir uma faixa de preço total justa para a quantidade de sacas informada (e mencione o valor estimado por saca).",
       "default_payload": {
         "categoria": "GRAOS",
-        "subtipo": "OUTRO",
-        "safra": "2025/2026",
-        "embalagem": "SACARIA",
-        "umidadePercentual": 12,
         "pricingMode": "TOTAL"
       },
       "conditional_defaults": {
@@ -158,11 +154,33 @@
           "description": "Cultura em maiúsculas: SOJA, MILHO, CAFE, TRIGO ou OUTRO."
         },
         {
-          "name": "titulo",
-          "label": "Título do anúncio",
+          "name": "subtipo",
+          "label": "Subtipo / Variedade",
           "type": "string",
           "required": true,
-          "description": "Título claro com pelo menos 5 caracteres (ex: Lote de Soja Safra 2026). Se o usuário disser só o produto, monte um título claro com mais de 5 letras."
+          "description": "Subtipo ou variedade do grão (ex: Convencional, Transgênica, Arábica, Conilon, Tipo 1)."
+        },
+        {
+          "name": "safra",
+          "label": "Safra",
+          "type": "string",
+          "required": true,
+          "description": "Ano/período da safra (ex: 2025/2026 ou 2026)."
+        },
+        {
+          "name": "embalagem",
+          "label": "Embalagem",
+          "type": "string",
+          "required": true,
+          "options": ["SACARIA", "BIG_BAG", "GRANEL"],
+          "description": "Tipo de embalagem: SACARIA, BIG_BAG ou GRANEL."
+        },
+        {
+          "name": "umidadePercentual",
+          "label": "Umidade (%)",
+          "type": "number",
+          "required": true,
+          "description": "Percentual de umidade do grão (número entre 1 e 50, ex: 12)."
         },
         {
           "name": "quantidadeSacas",
@@ -170,6 +188,20 @@
           "type": "number",
           "required": true,
           "description": "Quantidade inteira de sacas disponíveis."
+        },
+        {
+          "name": "titulo",
+          "label": "Título do anúncio",
+          "type": "string",
+          "required": true,
+          "description": "Título claro com pelo menos 5 caracteres (ex: Lote de Soja Safra 2026)."
+        },
+        {
+          "name": "descricao",
+          "label": "Descrição do lote (opcional)",
+          "type": "string",
+          "required": false,
+          "description": "Detalhes extras sobre qualidade, retirada ou observações do lote."
         },
         {
           "name": "cidade",
@@ -330,6 +362,231 @@
           "required": false,
           "accept": "image/*,.pdf",
           "description": "Arquivo opcional do Cadastro Ambiental Rural."
+        }
+      ]
+    },
+    {
+      "id": "criar_anuncio_animal",
+      "name": "Publicar lote de animais",
+      "description": "Ajuda o produtor rural a preencher TODOS os campos de um lote de gado/bovinos no SafraDireta, um de cada vez, sem pular nenhum campo obrigatório.",
+      "requires_auth": true,
+      "endpoint": "/api/vendedor/anuncios",
+      "method": "POST",
+      "site_route": "/anunciar",
+      "success_route": "/meus-anuncios",
+      "default_payload": {
+        "categoria": "ANIMAL",
+        "especie": "BOVINO",
+        "pricingMode": "TOTAL"
+      },
+      "fields": [
+        {
+          "name": "raca",
+          "label": "Raça",
+          "type": "string",
+          "required": true,
+          "description": "Raça dos animais (ex: Nelore, Angus, Girolando)."
+        },
+        {
+          "name": "finalidade",
+          "label": "Finalidade",
+          "type": "string",
+          "required": true,
+          "options": ["ENGORDA_ABATE", "RECRIA_GARROTES", "CRIA_DESMAMA", "REPRODUCAO_TOUROS"],
+          "description": "Finalidade do lote: ENGORDA_ABATE, RECRIA_GARROTES, CRIA_DESMAMA ou REPRODUCAO_TOUROS."
+        },
+        {
+          "name": "quantidadeCabecas",
+          "label": "Quantidade de cabeças",
+          "type": "number",
+          "required": true,
+          "description": "Número inteiro de animais no lote."
+        },
+        {
+          "name": "pesoMedioKg",
+          "label": "Peso médio (kg)",
+          "type": "number",
+          "required": true,
+          "description": "Peso médio por cabeça em quilos (ex: 450)."
+        },
+        {
+          "name": "idadeMeses",
+          "label": "Idade média em meses (opcional)",
+          "type": "number",
+          "required": false,
+          "description": "Idade média aproximada em meses."
+        },
+        {
+          "name": "titulo",
+          "label": "Título do anúncio",
+          "type": "string",
+          "required": true,
+          "description": "Título claro com pelo menos 5 caracteres (ex: Lote de 30 Bois Nelore)."
+        },
+        {
+          "name": "descricao",
+          "label": "Descrição do lote (opcional)",
+          "type": "string",
+          "required": false,
+          "description": "Detalhes extras sobre sanidade, vacinação ou retirada."
+        },
+        {
+          "name": "cidade",
+          "label": "Cidade",
+          "type": "string",
+          "required": true,
+          "description": "Município onde os animais estão."
+        },
+        {
+          "name": "uf",
+          "label": "Estado (UF)",
+          "type": "string",
+          "required": true,
+          "description": "Sigla do estado brasileiro com 2 letras maiúsculas (ex: GO, MS, MG)."
+        },
+        {
+          "name": "precoTotal",
+          "label": "Preço total (R$)",
+          "type": "number",
+          "required": true,
+          "description": "Valor total do lote em reais (maior que zero)."
+        }
+      ]
+    },
+    {
+      "id": "enviar_midia_anuncio",
+      "name": "Adicionar foto ou vídeo ao anúncio",
+      "description": "Anexa uma foto ou vídeo em um anúncio do usuário. Consulte contexto_site.meusAnuncios para pegar o id exato do anúncio.",
+      "requires_auth": true,
+      "endpoint": "/api/vendedor/anuncios/{id}/midias",
+      "method": "POST",
+      "site_route": "/meus-anuncios",
+      "success_route": "/meus-anuncios",
+      "fields": [
+        {
+          "name": "id",
+          "label": "ID do anúncio",
+          "type": "string",
+          "required": true,
+          "description": "ID exato do anúncio encontrado em contexto_site.meusAnuncios."
+        },
+        {
+          "name": "arquivo",
+          "label": "Foto ou vídeo do lote",
+          "type": "file",
+          "required": true,
+          "accept": "image/*,video/*",
+          "upload_endpoint": "/api/vendedor/anuncios/{id}/midias",
+          "description": "Arquivo de foto ou vídeo para anexar ao anúncio."
+        }
+      ]
+    },
+    {
+      "id": "pausar_anuncio",
+      "name": "Pausar anúncio",
+      "description": "Pausa um anúncio ativo do usuário. Use contexto_site.meusAnuncios para obter o id.",
+      "requires_auth": true,
+      "endpoint": "/api/vendedor/anuncios/{id}/pausar",
+      "method": "POST",
+      "site_route": "/meus-anuncios",
+      "success_route": "/meus-anuncios",
+      "fields": [
+        {
+          "name": "id",
+          "label": "ID do anúncio",
+          "type": "string",
+          "required": true,
+          "description": "ID exato do anúncio encontrado em contexto_site.meusAnuncios."
+        }
+      ]
+    },
+    {
+      "id": "reativar_anuncio",
+      "name": "Reativar anúncio",
+      "description": "Reativa um anúncio pausado do usuário. Use contexto_site.meusAnuncios para obter o id.",
+      "requires_auth": true,
+      "endpoint": "/api/vendedor/anuncios/{id}/reativar",
+      "method": "POST",
+      "site_route": "/meus-anuncios",
+      "success_route": "/meus-anuncios",
+      "fields": [
+        {
+          "name": "id",
+          "label": "ID do anúncio",
+          "type": "string",
+          "required": true,
+          "description": "ID exato do anúncio encontrado em contexto_site.meusAnuncios."
+        }
+      ]
+    },
+    {
+      "id": "favoritar_anuncio",
+      "name": "Favoritar oferta",
+      "description": "Salva um anúncio nos favoritos do usuário usando o id do anúncio.",
+      "requires_auth": true,
+      "endpoint": "/api/anuncios/{id}/favoritar",
+      "method": "POST",
+      "site_route": "/favoritos",
+      "success_route": "/favoritos",
+      "fields": [
+        {
+          "name": "id",
+          "label": "ID do anúncio",
+          "type": "string",
+          "required": true,
+          "description": "ID do anúncio a favoritar."
+        }
+      ]
+    },
+    {
+      "id": "desfavoritar_anuncio",
+      "name": "Remover dos favoritos",
+      "description": "Remove um anúncio dos favoritos do usuário usando o id do anúncio.",
+      "requires_auth": true,
+      "endpoint": "/api/anuncios/{id}/favoritar",
+      "method": "DELETE",
+      "site_route": "/favoritos",
+      "success_route": "/favoritos",
+      "fields": [
+        {
+          "name": "id",
+          "label": "ID do anúncio",
+          "type": "string",
+          "required": true,
+          "description": "ID do anúncio a remover dos favoritos."
+        }
+      ]
+    },
+    {
+      "id": "editar_perfil",
+      "name": "Atualizar perfil",
+      "description": "Atualiza dados do perfil do usuário (nome, telefone ou link de foto/avatar https).",
+      "requires_auth": true,
+      "endpoint": "/api/perfil",
+      "method": "PATCH",
+      "site_route": "/perfil",
+      "success_route": "/perfil",
+      "fields": [
+        {
+          "name": "account.nome",
+          "label": "Nome completo (opcional)",
+          "type": "string",
+          "required": false,
+          "description": "Novo nome do usuário."
+        },
+        {
+          "name": "account.telefone",
+          "label": "Telefone com DDD (opcional)",
+          "type": "string",
+          "required": false,
+          "description": "Telefone no formato +55DD9XXXXXXXX."
+        },
+        {
+          "name": "account.avatarUrl",
+          "label": "Link da foto de perfil (opcional)",
+          "type": "string",
+          "required": false,
+          "description": "URL https válida de imagem para foto de perfil."
         }
       ]
     }

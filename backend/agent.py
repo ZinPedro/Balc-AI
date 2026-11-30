@@ -564,7 +564,7 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
     # Bloqueio determinístico antes de coletar dados de anúncio se a conta não for vendedor habilitado
     if (
         target_action
-        and target_action.id == "criar_anuncio"
+        and target_action.id in ("criar_anuncio", "criar_anuncio_animal")
         and is_authenticated
         and isinstance(req.contexto_site, dict)
         and "vendedorEstado" in req.contexto_site
@@ -578,6 +578,8 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
                 )
                 rota = "/perfil"
                 botoes = ["Ver meu perfil", "Buscar ofertas"]
+                next_acao = None
+                next_pendente = None
             elif vendedor_estado in ("SUSPENSO", "BANIDO"):
                 msg = (
                     f"Sua conta de vendedor está com status {vendedor_estado.lower()} no momento. "
@@ -585,20 +587,24 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
                 )
                 rota = "/perfil"
                 botoes = ["Ver meu perfil", "Buscar ofertas"]
+                next_acao = None
+                next_pendente = None
             else:
                 msg = (
-                    "Antes de preencher os dados do lote, você precisa habilitar sua conta como vendedor. "
-                    "Vou abrir a tela de habilitação de vendedor para você agora!"
+                    "Antes de anunciar um lote, sua conta precisa ser habilitada como vendedor. "
+                    "Abri a tela de habilitação, mas já podemos fazer tudo por aqui passo a passo agora! Qual é o seu CPF?"
                 )
                 rota = "/habilitar-vendedor"
-                botoes = ["Buscar ofertas", "Entrar em outra conta"]
+                botoes = ["Cancelar", "Buscar ofertas"]
+                next_acao = "habilitar_vendedor"
+                next_pendente = target_action.id
 
             return BalcResponse(
                 mensagem_balconista=msg,
                 modo_entrada="normal",
                 opcoes_botoes=botoes,
-                acao_atual=None,
-                acao_pendente=None,
+                acao_atual=next_acao,
+                acao_pendente=next_pendente,
                 dados_coletados={},
                 acao_concluida=False,
                 itens_catalogo=[],
@@ -640,6 +646,26 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
                 navegar_para=llm_nav,
                 origem_motor=provider_used,
             )
+
+    # Quando FileUploadInput já fez o upload multipart direto para upload_endpoint, conclui sem reenviar JSON
+    if (
+        target_action
+        and target_action.id == "enviar_midia_anuncio"
+        and dados_atualizados.get("arquivo")
+        and req.modo_entrada_anterior == "arquivo"
+    ):
+        return BalcResponse(
+            mensagem_balconista="Prontinho! Sua foto/vídeo foi enviado e anexado ao anúncio com sucesso.",
+            modo_entrada="normal",
+            opcoes_botoes=manifest.initial_options or ["Ver meus anúncios", "Anunciar safra"],
+            acao_atual=None,
+            acao_pendente=None,
+            dados_coletados={},
+            acao_concluida=True,
+            itens_catalogo=[],
+            navegar_para=target_action.success_route,
+            origem_motor=provider_used,
+        )
 
     if decision.executar_acao_confirmada and target_action:
         sanitized_dados, missing_labels = sanitize_action_payload(target_action, dados_atualizados)
@@ -760,11 +786,16 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
             None,
         )
         if next_file_field:
+            resolved_upload_endpoint = next_file_field.upload_endpoint
+            if resolved_upload_endpoint:
+                for k, v in dados_atualizados.items():
+                    if v is not None and f"{{{k}}}" in resolved_upload_endpoint:
+                        resolved_upload_endpoint = resolved_upload_endpoint.replace(f"{{{k}}}", str(v).strip())
             arquivo_campo_saida = {
                 "name": next_file_field.name,
                 "label": next_file_field.label,
                 "accept": next_file_field.accept or "image/*,.pdf",
-                "upload_endpoint": next_file_field.upload_endpoint,
+                "upload_endpoint": resolved_upload_endpoint,
                 "required": next_file_field.required,
             }
         else:

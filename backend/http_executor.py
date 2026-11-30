@@ -313,7 +313,15 @@ async def execute_client_action(
             del catalog[MAX_SANDBOX_ITEMS:]
         return True, [novo_item], "Prontinho! Sua ação foi registrada com sucesso no ambiente de demonstração."
 
-    url = f"{manifest.api_base_url.rstrip('/')}/{action.endpoint.lstrip('/')}"
+    endpoint_path = action.endpoint.lstrip("/")
+    path_params_used: set[str] = set()
+    for match in re.findall(r"\{([a-zA-Z0-9_]+)\}", endpoint_path):
+        if match in request_payload and request_payload[match] not in (None, ""):
+            endpoint_path = endpoint_path.replace(f"{{{match}}}", str(request_payload[match]).strip())
+            path_params_used.add(match)
+
+    body_payload = {k: v for k, v in request_payload.items() if k not in path_params_used}
+    url = f"{manifest.api_base_url.rstrip('/')}/{endpoint_path}"
     headers: dict[str, str] = {"Content-Type": "application/json"}
     if token_usuario:
         headers["Authorization"] = f"Bearer {token_usuario}"
@@ -321,9 +329,11 @@ async def execute_client_action(
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             if action.method == "GET":
-                resp = await client.get(url, params=request_payload, headers=headers)
+                resp = await client.get(url, params=body_payload, headers=headers)
+            elif body_payload:
+                resp = await client.request(action.method, url, json=body_payload, headers=headers)
             else:
-                resp = await client.request(action.method, url, json=request_payload, headers=headers)
+                resp = await client.request(action.method, url, headers=headers)
 
             if resp.status_code >= 400:
                 logger.warning(
