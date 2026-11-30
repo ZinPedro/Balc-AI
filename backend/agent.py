@@ -449,6 +449,65 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
     is_authenticated = bool(req.token_usuario and req.token_usuario.strip())
 
     active_action = find_action(manifest, req.acao_atual)
+
+    # Execução determinística quando o usuário clica/responde "Confirmar" na tela de confirmação
+    if (
+        req.modo_entrada_anterior == "confirmacao"
+        and active_action
+        and active_action.method != "GET"
+    ):
+        clean_confirm = req.texto_usuario.strip().lower().rstrip(".!")
+        if clean_confirm in {
+            "confirmar",
+            "sim",
+            "sim, pode confirmar",
+            "pode confirmar",
+            "pode enviar",
+            "pode publicar",
+            "confirmar envio",
+            "ok",
+            "tudo certo",
+        }:
+            if active_action.requires_auth and not is_authenticated:
+                return BalcResponse(
+                    mensagem_balconista=(
+                        f"Para continuar com '{active_action.name}', você precisa entrar na sua conta em "
+                        f"{manifest.site_name}. Qual é {manifest.auth.identifier_label}?"
+                    ),
+                    modo_entrada="normal",
+                    opcoes_botoes=["Cancelar"],
+                    acao_atual="autenticar",
+                    acao_pendente=active_action.id,
+                    dados_coletados=req.dados_coletados,
+                    acao_concluida=False,
+                    itens_catalogo=[],
+                    navegar_para=None,
+                    origem_motor="fallback_local",
+                )
+
+            sanitized_dados, missing_labels = sanitize_action_payload(active_action, req.dados_coletados)
+            if not missing_labels:
+                ok, itens, feedback = await execute_client_action(
+                    manifest, active_action, sanitized_dados, req.token_usuario
+                )
+                post_nav = (
+                    _format_route_template(active_action.success_route, sanitized_dados, itens)
+                    if ok
+                    else None
+                )
+                return BalcResponse(
+                    mensagem_balconista=feedback,
+                    modo_entrada="normal",
+                    opcoes_botoes=manifest.initial_options or ["Começar de novo"],
+                    acao_atual=None if ok else active_action.id,
+                    acao_pendente=None,
+                    dados_coletados={} if ok else req.dados_coletados,
+                    acao_concluida=ok,
+                    itens_catalogo=itens,
+                    navegar_para=post_nav,
+                    origem_motor="fallback_local",
+                )
+
     consultative_context = None
     if active_action:
         consultative_context = await fetch_consultative_context(
