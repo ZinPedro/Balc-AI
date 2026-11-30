@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CatalogViewer } from './components/CatalogViewer';
 import {
+  BalcLogoIcon,
   CheckIcon,
   CloseIcon,
   MaximizeIcon,
@@ -536,7 +537,7 @@ export default function App() {
       <header className="balc-header">
         <div className="balc-brand">
           <strong className="balc-brand-title">
-            <MicIcon size={22} />
+            <BalcLogoIcon size={24} />
             <span>BALC</span>
           </strong>
           <span>{siteConfig ? siteConfig.site_name : 'Carregando ambiente...'}</span>

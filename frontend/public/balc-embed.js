@@ -207,10 +207,11 @@
   triggerBtn.type = "button";
   triggerBtn.setAttribute("aria-label", "Ativar BALC — Atendimento por Voz e Letras Grandes");
   triggerBtn.innerHTML =
-    '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>' +
-    '<path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>' +
-    '<line x1="12" x2="12" y1="19" y2="22"></line>' +
+    '<svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true">' +
+    '<rect x="3" y="3" width="94" height="94" rx="27" fill="#0b192d" stroke="#5489c3" stroke-width="4"></rect>' +
+    '<rect x="25" y="40" width="10" height="33" rx="5" fill="#78b5f4"></rect>' +
+    '<rect x="45" y="23" width="10" height="55" rx="5" fill="#b5f47a"></rect>' +
+    '<rect x="65" y="30" width="10" height="38" rx="5" fill="#78b5f4"></rect>' +
     "</svg>" +
     "<span>Ativar BALC (Modo Fácil)</span>";
 
