@@ -656,7 +656,9 @@ export default function App() {
             {loadingConfig ? (
               <div className="balc-chat-row assistant">
                 <div className="balc-bubble assistant">
-                  <p className="balc-bubble-text">Preparando seu atendimento...</p>
+                  <p className="balc-bubble-text">
+                    Acordando o servidor do BALC... na primeira visita pode levar até 40 segundos.
+                  </p>
                 </div>
               </div>
             ) : (
