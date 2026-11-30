@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BALC — Implementação, Arquitetura e Segurança</title>
+  <meta name="description" content="Entenda como o BALC se integra a qualquer plataforma com uma tag script e manifesto JSON, mantendo comportamento isolado e segurança Zero-Knowledge.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo principal</a>
+
+  <header class="site-header" id="topo">
+    <div class="container nav-wrap">
+      <a class="brand" href="index.html" aria-label="BALC, início">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="brand-name">BALC<span class="brand-period">.</span></span>
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="Abrir menu">
+        <span></span><span></span>
+      </button>
+      <nav class="main-nav" id="main-nav" aria-label="Navegação principal">
+        <a href="index.html#problema">O problema</a>
+        <a href="index.html#solucao">A solução</a>
+        <a href="index.html#integracao">Como funciona</a>
+        <a href="index.html#evolucao">Evolução</a>
+        <a href="index.html#mercado">Mercado</a>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <a class="nav-tech is-active" href="implementacao.html" aria-current="page">Arquitetura &amp; Segurança</a>
+        <a class="nav-cta" href="https://safra-direta-balc-demo.vercel.app/" target="_blank" rel="noopener noreferrer">Experimentar demonstração <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <section class="hero section-dark" style="padding-bottom: 72px;">
+      <div class="hero-grid" aria-hidden="true"></div>
+      <div class="container hero-layout">
+        <div class="hero-copy reveal" style="max-width: 680px;">
+          <div class="eyebrow eyebrow-light"><span class="eyebrow-dot"></span> Arquitetura técnica · Segurança · Plug &amp; Play</div>
+          <h1>Integração em minutos<span class="accent">.</span><br><span class="hero-muted">Zero alteração no seu sistema.</span></h1>
+          <p class="hero-lead">
+            O BALC foi projetado como uma camada externa não intrusiva.
+            Toda a inteligência conversacional, controle de voz, validação de etapas
+            e orquestração acontecem dentro do BALC — a plataforma cliente apenas expõe
+            suas APIs oficiais e carrega uma única tag <code>&lt;script&gt;</code>.
+          </p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="https://balc-ai.vercel.app/" target="_blank" rel="noopener noreferrer">
+              Testar BALC puro (Standalone) ↗
+            </a>
+            <a class="button button-ghost" href="https://safra-direta-balc-demo.vercel.app/" target="_blank" rel="noopener noreferrer">
+              Ver integrado ao SafraDireta ↗
+            </a>
+          </div>
+        </div>
+
+        <div class="architecture-card reveal reveal-delay" style="margin: 0; align-self: center;">
+          <div style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.65; color: #e2e8f0; background: #0f172a; border-radius: 14px; padding: 22px; overflow-x: auto; border: 1px solid rgba(255,255,255,0.08);">
+            <div style="color: #94a3b8; margin-bottom: 10px;">&lt;!-- 1. Adicione no HTML do site cliente --&gt;</div>
+            <div>&lt;<span style="color: #38bdf8;">script</span></div>
+            <div style="padding-left: 16px;"><span style="color: #a7f3d0;">src</span>=<span style="color: #fde68a;">"https://balc-ai.vercel.app/balc-embed.js"</span></div>
+            <div style="padding-left: 16px;"><span style="color: #a7f3d0;">data-site</span>=<span style="color: #fde68a;">"sua-plataforma"</span>&gt;</div>
+            <div>&lt;/<span style="color: #38bdf8;">script</span>&gt;</div>
+            <div style="color: #94a3b8; margin-top: 16px; margin-bottom: 6px;">// 2. Tudo roda isolado:</div>
+            <div style="color: #cbd5e1;">• Widget em &lt;iframe&gt; isolado (Modal ou Dock lateral)</div>
+            <div style="color: #cbd5e1;">• Manifesto JSON declarativo no servidor BALC</div>
+            <div style="color: #cbd5e1;">• Nenhuma alteração no backend do cliente</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-light" id="implantacao">
+      <div class="container">
+        <div class="section-heading reveal">
+          <span class="eyebrow eyebrow-blue">Facilidade de implementação</span>
+          <h2>Três passos para ativar<br><span class="text-muted">em qualquer plataforma web.</span></h2>
+          <p>Sem reescrever telas, sem criar novos endpoints e sem acoplar bibliotecas de IA no código da sua aplicação.</p>
+        </div>
+
+        <div class="integration-benefits">
+          <div>
+            <span>01</span>
+            <p>
+              <strong>Incorporação com 1 tag &lt;script&gt;</strong>
+              O script <code>balc-embed.js</code> injeta o botão flutuante ("Ativar BALC — Modo Fácil") e abre o assistente em um <code>&lt;iframe&gt;</code> isolado, com suporte a janela modal ou painel lateral arrastável (Dock).
+            </p>
+          </div>
+
+          <div>
+            <span>02</span>
+            <p>
+              <strong>Manifesto JSON declarativo</strong>
+              Rotas, ações (GET, POST, PATCH, DELETE), parâmetros, valores padrão e endpoints consultivos de preço ficam descritos em um arquivo JSON no BALC — sem hardcode no cliente.
+            </p>
+          </div>
+
+          <div>
+            <span>03</span>
+            <p>
+              <strong>Ponte opcional via postMessage</strong>
+              Com poucos eventos no navegador (<code>balc:host-auth</code>, <code>balc:host-context</code>, <code>BALC_NAVIGATE</code>), o site compartilha o token da sessão atual e permite co-navegação fluida.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="isolamento" style="background: #f8fafc;">
+      <div class="container">
+        <div class="section-heading reveal">
+          <span class="eyebrow">Comportamento 100% no BALC</span>
+          <h2>O sistema do cliente<br><span class="text-muted">permanece intacto.</span></h2>
+          <p>Toda a lógica de conversa, acessibilidade e resiliência vive exclusivamente dentro da camada BALC.</p>
+        </div>
+
+        <div class="capability-grid">
+          <article class="capability-card reveal">
+            <div class="capability-icon">⚡</div>
+            <span class="capability-status status-built">ORQUESTRAÇÃO</span>
+            <h3>Cascata Multi-LLM</h3>
+            <p>O BALC gerencia automaticamente múltiplos provedores de IA em cascata com esquema JSON estrito e fallback determinístico local.</p>
+          </article>
+          <article class="capability-card reveal reveal-delay-1">
+            <div class="capability-icon">🎙</div>
+            <span class="capability-status status-built">VOZ &amp; ÁUDIO</span>
+            <h3>TTS Neural &amp; Chamada ao Vivo</h3>
+            <p>Streaming de vozes neurais em PT-BR, transcrição de áudio com detecção automática de silêncio (VAD) e fallback nativo no navegador.</p>
+          </article>
+          <article class="capability-card reveal reveal-delay-2">
+            <div class="capability-icon">⇄</div>
+            <span class="capability-status status-built">CO-NAVEGAÇÃO</span>
+            <h3>Sincronia com a interface</h3>
+            <p>O BALC exibe visualizador de catálogo próprio e navega o usuário para as rotas certas do site hospedeiro sem recarregar a página.</p>
+          </article>
+          <article class="capability-card reveal">
+            <div class="capability-icon">◎</div>
+            <span class="capability-status status-built">CONSULTORIA</span>
+            <h3>Sanitização &amp; Preços</h3>
+            <p>Conversão automática de números em PT-BR, preenchimento de padrões técnicos por categoria e consulta prévia de preços de mercado.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-dark" id="seguranca">
+      <div class="container">
+        <div class="section-heading reveal">
+          <span class="eyebrow eyebrow-light">Segurança e governança</span>
+          <h2>Projetado para proteger<br><span class="accent">dados, credenciais e regras de negócio.</span></h2>
+          <p>Mesmo atuando como camada conversacional, o BALC respeita os limites de permissão e privacidade da plataforma cliente.</p>
+        </div>
+
+        <div class="pillar-list" style="margin-top: 32px;">
+          <article class="pillar-item reveal">
+            <div class="pillar-number">01</div>
+            <div>
+              <h3>Cofre de Senha Zero-Knowledge</h3>
+              <p>
+                No login ou cadastro, o campo de senha é isolado e desativa o microfone automaticamente.
+                A credencial vai <strong>direto do navegador para a API do cliente via HTTPS</strong> — nunca passa pelo servidor ou pelo modelo de IA do BALC.
+              </p>
+              <div class="tag-row"><span>Zero-Knowledge</span><span>HTTPS obrigatório</span><span>Microfone bloqueado</span></div>
+            </div>
+          </article>
+
+          <article class="pillar-item reveal">
+            <div class="pillar-number">02</div>
+            <div>
+              <h3>Confirmação explícita (Human-in-the-Loop)</h3>
+              <p>
+                Nenhuma operação de criação, alteração ou exclusão é disparada sem revisão. O BALC monta um resumo claro dos dados coletados e exige confirmação explícita do usuário, com trava determinística contra execuções prematuras.
+              </p>
+              <div class="tag-row"><span>Revisão obrigatória</span><span>Guardrail determinístico</span></div>
+            </div>
+          </article>
+
+          <article class="pillar-item reveal">
+            <div class="pillar-number">03</div>
+            <div>
+              <h3>Zero acesso direto ao banco de dados</h3>
+              <p>
+                O BALC não gera SQL nem acessa bancos de dados. Todas as consultas e ações passam exclusivamente pelas APIs oficiais da plataforma, utilizando o token Bearer do próprio usuário e respeitando suas permissões.
+              </p>
+              <div class="tag-row"><span>Sem Text-to-SQL</span><span>APIs oficiais</span><span>Token do usuário</span></div>
+            </div>
+          </article>
+
+          <article class="pillar-item reveal">
+            <div class="pillar-number">04</div>
+            <div>
+              <h3>Upload direto e isolamento de iframe</h3>
+              <p>
+                Documentos e fotos são enviados diretamente do navegador para o endpoint do cliente (<code>FormData</code>), e toda a comunicação entre janela hospedeira e widget valida estritamente a origem (<code>postMessage</code>), com rate limiting por IP.
+              </p>
+              <div class="tag-row"><span>Upload direto</span><span>Origin check</span><span>Rate limiting</span></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section final-cta section-dark" style="border-top: 1px solid rgba(255,255,255,0.08);">
+      <div class="container final-cta-inner reveal">
+        <span class="eyebrow eyebrow-light">Experimente na prática</span>
+        <h2>Teste o BALC isolado ou<br><span class="accent">integrado a uma plataforma real.</span></h2>
+        <p>Veja o modo livre funcionando de forma independente ou explore as 12 ações reais integradas no ambiente do SafraDireta.</p>
+        <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;">
+          <a class="button button-primary" href="https://balc-ai.vercel.app/" target="_blank" rel="noopener noreferrer">
+            Testar BALC Standalone ↗
+          </a>
+          <a class="button button-ghost" href="https://safra-direta-balc-demo.vercel.app/" target="_blank" rel="noopener noreferrer">
+            Testar no SafraDireta ↗
+          </a>
+          <a class="button button-ghost" href="index.html">
+            ← Voltar para a apresentação
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-main">
+      <a class="brand brand-footer" href="index.html"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span class="brand-name">BALC<span class="brand-period">.</span></span></a>
+      <p>
+          Desenvolvido com o propósito de aproximar
+          a tecnologia das pessoas.
+      </p>
+      <a class="footer-github"
+        href="https://github.com/ZinPedro/Balc-AI"
+        target="_blank"
+        rel="noopener noreferrer">
+          GitHub ↗
+      </a>
+      <a href="#topo" class="back-top" id="back-to-top">
+          Voltar ao início ↑
+      </a>
+    </div>
+    <div class="container footer-bottom"><span>© <span id="year"></span> BALC — Balconista Virtual Consultivo</span><span>Protótipo de apresentação · Hackathon 2026</span></div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

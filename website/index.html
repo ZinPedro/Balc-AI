@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=3">
   <script src="script.js" defer></script>
   <link rel="icon"
         type="image/svg+xml"
@@ -71,7 +71,9 @@
         <a href="#integracao">Como funciona</a>
         <a href="#evolucao">Evolução</a>
         <a href="#mercado">Mercado</a>
-        <a class="nav-cta" href="#demonstracao">Experimentar demonstração <span aria-hidden="true">↗</span></a>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <a class="nav-tech" href="implementacao.html">Arquitetura &amp; Segurança</a>
+        <a class="nav-cta" href="https://safra-direta-balc-demo.vercel.app/" target="_blank" rel="noopener noreferrer">Experimentar demonstração <span aria-hidden="true">↗</span></a>
       </nav>
     </div>
   </header>
@@ -126,7 +128,7 @@
               <div class="quick-choices"><span>Soja</span><span>Milho</span><span>Café</span></div>
             </div>
             <div class="assistant-input"><span class="mic-small">⌁</span><span>Digite ou fale sua resposta...</span><span class="send-small">↑</span></div>
-            <div class="assistant-foot"><span>Voz</span><span>·</span><span>Texto</span><span>·</span><span>Botões</span><span class="focus-pill">Modo Foco</span></div>
+            <div class="assistant-foot"><span>Voz</span><span>·</span><span>Texto</span><span>·</span><span>Botões</span><span class="focus-pill">Modo Fácil</span></div>
           </div>
           <div class="floating-note note-top"><span class="note-symbol">◉</span><span><strong>Uma etapa por vez</strong><small>Menos sobrecarga na jornada</small></span></div>
           <div class="floating-note note-bottom"><span class="note-symbol note-symbol-green">↗</span><span><strong>Da conversa à ação</strong><small>Com confirmação do usuário</small></span></div>
@@ -138,7 +140,7 @@
         <div class="hero-tags">
           <span>Interação por voz</span>
           <span>Conversação inteligente</span>
-          <span>Modo Foco</span>
+          <span>Modo Fácil</span>
           <span>Integração via API</span>
         </div>
       </div>
@@ -348,45 +350,46 @@
         <div class="pillar-list">
           <article class="pillar-item reveal">
             <div class="pillar-number">01</div>
-            <div><h3>Modo Foco</h3><p>
+            <div><h3>Modo Fácil &amp; Co-navegação</h3><p>
               Uma etapa por vez. O BALC apresenta informações
               de forma progressiva, reduzindo a sobrecarga
-              cognitiva e orientando o usuário durante toda
-              a jornada.
+              cognitiva, e navega pela plataforma junto com o
+              usuário em janela flutuante ou modo lateral (Dock).
             </p>
-            <div class="tag-row"><span>Modo Foco</span><span>Etapas guiadas</span></div></div>
+            <div class="tag-row"><span>Modo Fácil</span><span>Co-navegação</span><span>Modo Dock</span></div></div>
           </article>
           <article class="pillar-item reveal">
             <div class="pillar-number">02</div>
-            <div><h3>Interação multimodal</h3>
+            <div><h3>Interação multimodal e Chamada ao Vivo</h3>
             <p>
               A tecnologia se adapta às preferências do usuário,
-              permitindo a interação por voz, texto ou botões
-              contextuais, com mais flexibilidade e autonomia.
+              permitindo a interação por texto, botões contextuais,
+              vozes neurais ou Modo Chamada ao Vivo (conversa contínua
+              por voz com detecção automática de fala).
             </p>
-            <div class="tag-row"><span>Voz</span><span>Texto</span><span>Botões</span></div></div>
+            <div class="tag-row"><span>Voz neural</span><span>Chamada ao Vivo</span><span>Texto &amp; Botões</span></div></div>
           </article>
           <article class="pillar-item reveal">
             <div class="pillar-number">03</div>
-            <div><h3>Da conversa à ação</h3>
+            <div><h3>Da conversa à ação com segurança</h3>
             <p>
-              O BALC interpreta solicitações, organiza informações
-              e executa operações configuradas na plataforma,
-              mediante confirmação do usuário quando necessária.
+              O BALC interpreta solicitações, oferece orientação
+              consultiva de preços e executa operações reais na
+              plataforma mediante confirmação explícita — com
+              Cofre de Senha Zero-Knowledge para credenciais.
             </p>
-            <div class="tag-row"><span>Contexto</span><span>Confirmação</span><span>API</span></div></div>
+            <div class="tag-row"><span>Confirmação</span><span>Cofre Zero-Knowledge</span><span>API</span></div></div>
           </article>
           <article class="pillar-item reveal">
             <div class="pillar-number">04</div>
-            <div><h3>Integração modular e escalável</h3>
+            <div><h3>Integração modular e não intrusiva</h3>
             <p>
-              Desenvolvido para se conectar a plataformas
-              existentes por meio de APIs e manifestos
-              configuráveis, o BALC adiciona uma nova camada
-              de interação sem exigir a reconstrução do
-              sistema original.
+              Conectado via script de incorporação e manifestos
+              declarativos, todo o comportamento conversacional roda
+              isolado dentro do BALC, sem exigir alterações no
+              código ou nas regras de negócio do cliente.
             </p>
-            <div class="tag-row"><span>Escalável</span><span>APIs</span><span>Widget plugável</span></div></div>
+            <div class="tag-row"><span>1 tag &lt;script&gt;</span><span>Manifestos JSON</span><span>Zero intrusão</span></div></div>
           </article>
         </div>
       </div>
@@ -448,6 +451,14 @@
             </button>
 
           </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px;">
+            <a class="button button-primary" href="https://safra-direta-balc-demo.vercel.app/" target="_blank" rel="noopener noreferrer">
+              Testar integrado ao SafraDireta ↗
+            </a>
+            <a class="button button-ghost" href="https://balc-ai.vercel.app/" target="_blank" rel="noopener noreferrer">
+              Testar BALC puro (Standalone) ↗
+            </a>
+          </div>
         </div>
         <div class="demo-stage reveal reveal-delay">
           <div class="demo-window">
@@ -458,7 +469,7 @@
               <div class="chat-suggestions" id="demo-suggestions"><button type="button" data-choice="Soja">Soja</button><button type="button" data-choice="Milho">Milho</button><button type="button" data-choice="Café">Café</button></div>
             </div>
             <div class="demo-composer"><button type="button" class="composer-mic" id="voice-note" aria-label="Informações sobre interação por voz">⌁</button><span id="composer-placeholder">Escolha uma opção para continuar...</span><button type="button" class="composer-send" disabled aria-label="Enviar mensagem">↑</button></div>
-            <div class="demo-window-foot"><span>Voz</span><span>·</span><span>Texto</span><span>·</span><span>Botões contextuais</span><span class="mode-focus">Modo Foco</span></div>
+            <div class="demo-window-foot"><span>Voz</span><span>·</span><span>Texto</span><span>·</span><span>Botões contextuais</span><span class="mode-focus">Modo Fácil</span></div>
           </div>
           <p class="demo-footnote" id="demo-footnote">O fluxo real depende das permissões e das operações habilitadas pela plataforma integrada.</p>
         </div>
@@ -494,14 +505,14 @@
             <div class="flow-connector"><span>requisições autorizadas</span><i>→</i></div>
             <div class="architecture-node api-node"><div class="architecture-node-icon">⌘</div><span class="node-kicker">SERVIÇOS DA PLATAFORMA</span><strong>APIs oficiais</strong><small>Dados e operações do sistema</small></div>
           </div>
-          <div class="architecture-foot"><span><b></b> A proposta é integrar por API, sem acesso direto ao banco de dados do cliente.</span><span>Arquitetura conceitual</span></div>
+          <div class="architecture-foot"><span><b></b> Integração 100% via API, sem acesso direto ao banco de dados do cliente e sem alterar o sistema hospedeiro.</span><span>Arquitetura em funcionamento</span></div>
         </div>
         <div class="integration-benefits">
           <div>
             <span>01</span>
             <p>
               <strong>Integração simplificada</strong>
-              Widget incorporável à interface da plataforma,
+              Widget incorporável por uma única tag <code>&lt;script&gt;</code>,
               sem necessidade de reconstruir o sistema.
             </p>
           </div>
@@ -510,8 +521,8 @@
             <span>02</span>
             <p>
               <strong>Independência tecnológica</strong>
-              Arquitetura modular que permite evoluir os
-              componentes do BALC de forma independente.
+              Todo o comportamento conversacional roda isolado dentro
+              do BALC, sem interferir na lógica do cliente.
             </p>
           </div>
 
@@ -519,11 +530,14 @@
             <span>03</span>
             <p>
               <strong>Expansão configurável</strong>
-              Manifestos descrevem as operações, rotas
-              e regras de integração de cada plataforma.
+              Manifestos JSON descrevem as operações, rotas,
+              cofre de senha e regras de integração de cada plataforma.
             </p>
           </div>
 
+        </div>
+        <div style="margin-top: 28px;">
+          <a class="text-link" href="implementacao.html">Explorar arquitetura técnica, segurança e implementação <span aria-hidden="true">→</span></a>
         </div>
       </div>
     </section>
@@ -553,17 +567,14 @@
             <div><span>02</span><p><strong>Coletar os dados</strong>O BALC conduz o preenchimento por etapas.</p></div>
             <div><span>03</span><p><strong>Confirmar a operação</strong>O usuário revisa antes do envio à API.</p></div>
           </div>
-          <div class="case-status"><span class="status-dot"></span><p><strong>Escopo configurado no protótipo:</strong> busca no catálogo e publicação de lotes de grãos. A incorporação no frontend e a sincronização da sessão ainda precisam ser finalizadas para a demonstração integrada.</p></div>
+          <div class="case-status"><span class="status-dot"></span><p><strong>Integração em funcionamento:</strong> widget incorporado com sincronização de sessão, busca no catálogo, publicação de lotes de grãos e animais com orientação consultiva de preços, cadastro com Cofre de Senha Zero-Knowledge, habilitação de vendedor com envio de documentos e gestão de anúncios e mídias.</p></div>
           <div style="margin-top: 24px;">
-            <button class="button button-primary"
-                    type="button"
-                    disabled>
+            <a class="button button-primary"
+               href="https://safra-direta-balc-demo.vercel.app/"
+               target="_blank"
+               rel="noopener noreferrer">
               Acessar demonstração real ↗
-            </button>
-
-            <p style="font-size: 13px; margin-top: 10px;">
-              Ambiente integrado em preparação.
-            </p>
+            </a>
           </div>
         </div>
       </div>
@@ -573,16 +584,16 @@
       <div class="container">
         <div class="section-heading section-heading-center reveal">
           <span class="eyebrow">O que já foi construído</span>
-          <h2>Uma base tecnológica<br><span class="text-muted">para evoluir com cada integração.</span></h2>
-          <p>O protótipo já reúne componentes essenciais da experiência conversacional. O escopo é apresentado de forma transparente: implementação não significa, por si só, validação de produção.</p>
+          <h2>Uma base funcional<br><span class="text-muted">pronta para crescer a cada integração.</span></h2>
+          <p>Os componentes essenciais do BALC já estão implementados e operando ponta a ponta no ambiente de demonstração, servindo como base sólida para evoluções futuras.</p>
         </div>
         <div class="capability-grid">
-          <article class="capability-card reveal"><div class="capability-icon">◖</div><span class="capability-status status-built">IMPLEMENTADO</span><h3>Interação multimodal</h3><p>Interface preparada para texto, voz, botões contextuais e síntese de fala.</p></article>
-          <article class="capability-card reveal reveal-delay-1"><div class="capability-icon">◫</div><span class="capability-status status-built">IMPLEMENTADO</span><h3>Modo Foco</h3><p>Fluxo de perguntas em etapas, com apresentação progressiva de informações.</p></article>
-          <article class="capability-card reveal reveal-delay-2"><div class="capability-icon">⌘</div><span class="capability-status status-config">CONFIGURADO</span><h3>Integração por manifesto</h3><p>Rotas, campos, autenticação e ações descritos por configuração para cada plataforma.</p></article>
-          <article class="capability-card reveal"><div class="capability-icon">↗</div><span class="capability-status status-config">CONFIGURADO</span><h3>Ações via API</h3><p>Busca de catálogo e publicação de lotes de grãos configuradas para o SafraDireta.</p></article>
+          <article class="capability-card reveal"><div class="capability-icon">◖</div><span class="capability-status status-built">IMPLEMENTADO</span><h3>Voz, texto e Chamada ao Vivo</h3><p>Interação por texto, botões, 3 vozes neurais em PT-BR e Modo Chamada ao Vivo com detecção automática de fala.</p></article>
+          <article class="capability-card reveal reveal-delay-1"><div class="capability-icon">◫</div><span class="capability-status status-built">IMPLEMENTADO</span><h3>Modo Fácil &amp; Co-navegação</h3><p>Fluxo em etapas, visualizador de catálogo integrado, modo lateral (Dock) e navegação automática pela plataforma.</p></article>
+          <article class="capability-card reveal reveal-delay-2"><div class="capability-icon">⌘</div><span class="capability-status status-built">IMPLEMENTADO</span><h3>Segurança &amp; Manifestos</h3><p>Cofre de Senha Zero-Knowledge, upload direto de arquivos, cascata multi-LLM e integração declarativa sem alterar o site cliente.</p></article>
+          <article class="capability-card reveal"><div class="capability-icon">↗</div><span class="capability-status status-built">IMPLEMENTADO</span><h3>12 ações reais no SafraDireta</h3><p>Busca, publicação de grãos e animais, orientação de preço, cadastro, habilitação de vendedor, mídias, favoritos e perfil.</p></article>
         </div>
-        <p class="capability-note"><strong>Nota de validação:</strong> a integração publicada ainda requer instalação do script de incorporação, sincronização de autenticação e testes ponta a ponta no ambiente hospedado.</p>
+        <p class="capability-note"><strong>Em operação contínua:</strong> você pode testar a camada integrada no <a href="https://safra-direta-balc-demo.vercel.app/" target="_blank" rel="noopener noreferrer">SafraDireta</a>, experimentar o <a href="https://balc-ai.vercel.app/" target="_blank" rel="noopener noreferrer">BALC Standalone</a> ou conferir os detalhes na página <a href="implementacao.html">Implementação &amp; Segurança</a>.</p>
       </div>
     </section>
 
@@ -591,18 +602,19 @@
         <div class="section-heading reveal">
           <span class="eyebrow eyebrow-blue">Visão de evolução</span>
           <h2>
-            O começo de uma transformação.<br>
+            Apenas os primeiros passos.<br>
             <span class="text-blue">
-              O futuro vai muito além.
+              Uma muda pronta para crescer muito.
             </span>
           </h2>
 
           <p>
-            O BALC nasce como uma prova de conceito com uma
-            arquitetura modular. Nossa visão é evoluir
-            continuamente sua inteligência, ampliar sua
-            capacidade de execução e expandir suas integrações,
-            transformando o protótipo em uma solução comercial.
+            O BALC está dando seus primeiros passos práticos — o que
+            vemos hoje é a muda inicial de uma tecnologia com enorme
+            espaço para evoluir. Mesmo validado em um projeto que
+            também está em desenvolvimento contínuo (o SafraDireta),
+            ele já prova o valor de sua arquitetura modular e aponta
+            para um futuro de muito mais inteligência, autonomia e impacto.
           </p>
         </div>
         
@@ -613,23 +625,23 @@
     <div class="roadmap-top">
       <span class="roadmap-marker">01</span>
       <span class="roadmap-label label-current">
-        BASE ATUAL
+        BASE ATUAL · A MUDA
       </span>
     </div>
 
-    <h3>Prova de conceito</h3>
+    <h3>Primeiros passos em produção</h3>
 
     <p class="roadmap-subtitle">
-      A tecnologia que já começamos a construir
+      O núcleo funcional que já opera e valida a ideia
     </p>
 
     <ul>
-      <li>Widget incorporável a plataformas digitais</li>
-      <li>Inteligência artificial conversacional</li>
-      <li>Interação por voz, texto e botões</li>
-      <li>Modo Foco e jornadas guiadas</li>
-      <li>Arquitetura modular com APIs e manifestos</li>
-      <li>Primeiras ações configuradas no SafraDireta</li>
+      <li>Widget incorporável com Modo Fácil e Dock lateral</li>
+      <li>Cascata multi-LLM com fallback determinístico</li>
+      <li>Vozes neurais em PT-BR e Modo Chamada ao Vivo</li>
+      <li>Co-navegação e Cofre de Senha Zero-Knowledge</li>
+      <li>Arquitetura isolada por manifestos JSON e APIs</li>
+      <li>12 ações reais validadas junto ao SafraDireta</li>
     </ul>
 
   </article>
@@ -647,16 +659,16 @@
     <h3>Mais inteligência e autonomia</h3>
 
     <p class="roadmap-subtitle">
-      Evolução da experiência conversacional
+      Evolução contínua da experiência e da precisão
     </p>
 
     <ul>
-      <li>Integração e avaliação de modelos de IA premium</li>
-      <li>Conversações mais naturais e contextualizadas</li>
-      <li>Memória e continuidade de atendimento</li>
-      <li>Correção e edição avançada de informações</li>
-      <li>Consultoria baseada em dados comparáveis</li>
-      <li>Melhoria da autenticação e das integrações</li>
+      <li>Avaliação e adoção de modelos de IA mais capazes</li>
+      <li>Memória persistente e continuidade entre sessões</li>
+      <li>Edição completa de registros e fluxos direto no chat</li>
+      <li>Consultoria avançada com dados comparáveis</li>
+      <li>Compreensão multimodal de imagens e documentos</li>
+      <li>Testes automatizados e observabilidade ponta a ponta</li>
     </ul>
 
   </article>
@@ -674,16 +686,16 @@
     <h3>Escala e expansão comercial</h3>
 
     <p class="roadmap-subtitle">
-      Uma tecnologia para diferentes mercados
+      De uma semente validada a uma plataforma multi-setor
     </p>
 
     <ul>
-      <li>Execução de operações digitais mais complexas</li>
-      <li>Integrações com novos setores e plataformas</li>
-      <li>Personalização de experiências por empresa</li>
-      <li>Painel de gestão e indicadores de desempenho</li>
-      <li>Segurança, auditoria e governança avançadas</li>
-      <li>Infraestrutura preparada para escalabilidade</li>
+      <li>Painel self-serve para empresas e editor de manifestos</li>
+      <li>Métricas de conversão, uso e indicadores de desempenho</li>
+      <li>Personalização de tom, identidade e regras por cliente</li>
+      <li>Orquestração de operações digitais mais complexas</li>
+      <li>Governança, auditoria e compliance corporativo</li>
+      <li>Infraestrutura distribuída para alta escala</li>
     </ul>
 
   </article>

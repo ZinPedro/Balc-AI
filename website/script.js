@@ -235,5 +235,5 @@ if (backToTop) {
     });
 }
 
-  resetDemo("search");
+  if (chat && suggestions) resetDemo("search");
 })();
