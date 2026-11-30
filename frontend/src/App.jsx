@@ -16,6 +16,7 @@ import {
   VolumeOffIcon,
 } from './components/Icons';
 import { VaultInput } from './components/VaultInput';
+import { FileUploadInput } from './components/FileUploadInput';
 import { useVoice } from './hooks/useVoice';
 
 const BALC_API_URL = import.meta.env.VITE_BALC_API_URL || 'http://localhost:8001';
@@ -39,12 +40,13 @@ export default function App() {
 
   // Estado da conversa em formato de chat
   const [mensagens, setMensagens] = useState([]);
-  const [modoEntrada, setModoEntrada] = useState('normal'); // 'normal' | 'senha_cofre' | 'confirmacao'
+  const [modoEntrada, setModoEntrada] = useState('normal'); // 'normal' | 'senha_cofre' | 'confirmacao' | 'arquivo'
   const [opcoes, setOpcoes] = useState([]);
   const [acaoAtual, setAcaoAtual] = useState(null);
   const [acaoPendente, setAcaoPendente] = useState(null);
   const [dadosColetados, setDadosColetados] = useState({});
   const [identificadorLogin, setIdentificadorLogin] = useState('');
+  const [arquivoCampo, setArquivoCampo] = useState(null);
   const [historico, setHistorico] = useState([]);
 
   // Autenticação isolada (token retornado diretamente do site cliente no Modo Cofre ou sincronizado pelo host)
@@ -189,6 +191,7 @@ export default function App() {
         setAcaoAtual(data.acao_atual || null);
         setAcaoPendente(data.acao_pendente || null);
         setDadosColetados(data.dados_coletados || {});
+        setArquivoCampo(data.arquivo_campo || null);
         if (data.identificador_login) {
           setIdentificadorLogin(data.identificador_login);
         }
@@ -212,6 +215,10 @@ export default function App() {
           setTokenUsuario(null);
           setAcaoAtual(null);
           postToHost({ type: 'BALC_LOGOUT' });
+        }
+
+        if (data.acao_concluida && acaoAtual === 'habilitar_vendedor') {
+          postToHost({ type: 'BALC_SELLER_ENABLED' });
         }
 
         if (data.navegar_para && typeof data.navegar_para === 'string') {
@@ -411,6 +418,26 @@ export default function App() {
         modoEntradaAnterior: 'normal',
       }
     );
+  }
+
+  function handleFileSuccess(fieldName, valueToSave, displayFileName) {
+    const nextDados = { ...(dadosColetados || {}), [fieldName]: valueToSave };
+    setDadosColetados(nextDados);
+    setArquivoCampo(null);
+    setModoEntrada('normal');
+
+    sendMessage(`Anexei o arquivo: ${displayFileName}`, {
+      dadosColetados: nextDados,
+      modoEntradaAnterior: 'arquivo',
+    });
+  }
+
+  function handleFileSkip() {
+    setArquivoCampo(null);
+    setModoEntrada('normal');
+    sendMessage('Pular este anexo opcional.', {
+      modoEntradaAnterior: 'arquivo',
+    });
   }
 
   function handleVaultCancel() {
@@ -700,6 +727,19 @@ export default function App() {
               registerPayload={dadosColetados}
               onSuccess={handleVaultSuccess}
               onCancel={handleVaultCancel}
+            />
+          ) : modoEntrada === 'arquivo' && arquivoCampo ? (
+            <FileUploadInput
+              siteConfig={siteConfig}
+              arquivoCampo={arquivoCampo}
+              tokenUsuario={tokenUsuario}
+              onSuccess={handleFileSuccess}
+              onSkip={handleFileSkip}
+              onCancel={() => {
+                setArquivoCampo(null);
+                setModoEntrada('normal');
+                sendMessage('Cancelar envio');
+              }}
             />
           ) : (
             <>

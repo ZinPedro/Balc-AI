@@ -471,6 +471,8 @@
     } else if (event.data.type === "BALC_LOGOUT") {
       lastHostToken = null;
       window.dispatchEvent(new CustomEvent("balc:auth-logout"));
+    } else if (event.data.type === "BALC_SELLER_ENABLED") {
+      window.dispatchEvent(new CustomEvent("balc:seller-enabled"));
     }
   });
 

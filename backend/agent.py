@@ -289,7 +289,8 @@ REGRAS DE OURO DE ACESSIBILIDADE DO BALC:
 6. CONFIRMAÇÃO EXPLÍCITA (HUMAN-IN-THE-LOOP):
    - Quando todos os campos obrigatórios (`required=true`) da ação estiverem preenchidos em `dados_coletados_json` (exceto `cadastrar_conta`, que vai direto para `senha_cofre`), NÃO execute direto!
    - Em vez disso, resuma os dados de forma simples, defina `modo_entrada="confirmacao"`, `opcoes_botoes=["Confirmar", "Alterar dados", "Cancelar"]` e `executar_acao_confirmada=false`.
-   - Somente quando o usuário confirmar explicitamente no turno seguinte ("Confirmar", "Sim", "Pode enviar"), defina `executar_acao_confirmada=true`.{routes_block}
+   - Somente quando o usuário confirmar explicitamente no turno seguinte ("Confirmar", "Sim", "Pode enviar"), defina `executar_acao_confirmada=true`.
+   - Se o próximo campo a perguntar tiver `type="file"`, peça ao usuário para escolher/enviar o arquivo e defina `modo_entrada="arquivo"` (se for opcional, ofereça também a opção "Pular" em `opcoes_botoes`).{routes_block}
 
 AÇÕES DISPONÍVEIS NESTE SITE:
 {json.dumps(actions_summary, ensure_ascii=False, indent=2)}
@@ -689,6 +690,29 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
     if modo_saida == "senha_cofre":
         nav_saida = None
 
+    arquivo_campo_saida = None
+    if modo_saida == "arquivo" and target_action:
+        next_file_field = next(
+            (
+                f
+                for f in target_action.fields
+                if f.type == "file" and not dados_atualizados.get(f.name)
+            ),
+            None,
+        )
+        if next_file_field:
+            arquivo_campo_saida = {
+                "name": next_file_field.name,
+                "label": next_file_field.label,
+                "accept": next_file_field.accept or "image/*,.pdf",
+                "upload_endpoint": next_file_field.upload_endpoint,
+                "required": next_file_field.required,
+            }
+        else:
+            modo_saida = "normal"
+    elif modo_saida == "arquivo":
+        modo_saida = "normal"
+
     return BalcResponse(
         mensagem_balconista=decision.mensagem_balconista,
         modo_entrada=modo_saida,
@@ -697,6 +721,7 @@ async def process_balc_turn(req: BalcRequest, manifest: SiteManifest) -> BalcRes
         acao_pendente=acao_pendente_saida,
         dados_coletados=dados_atualizados,
         identificador_login=identificador_saida,
+        arquivo_campo=arquivo_campo_saida,
         acao_concluida=False,
         itens_catalogo=[],
         navegar_para=nav_saida,

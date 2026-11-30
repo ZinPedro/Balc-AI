@@ -87,9 +87,17 @@ def _parse_pt_br_number(raw: str) -> float:
 def _coerce_field_value(field_type: str, value: Any) -> tuple[bool, Any]:
     if value is None or value == "":
         return False, None
-    if field_type == "string":
+    if field_type in ("string", "file"):
         text = str(value).strip()
         return (bool(text), text[:500])
+    if field_type == "array":
+        if isinstance(value, list):
+            items = [str(item).strip() for item in value if str(item).strip()]
+            return (bool(items), items[:50])
+        if isinstance(value, str):
+            items = [part.strip() for part in value.split(",") if part.strip()]
+            return (bool(items), items[:50])
+        return False, None
     if field_type == "number":
         if isinstance(value, bool):
             return False, None
@@ -139,8 +147,18 @@ def sanitize_action_payload(
 
 def _build_request_payload(action: SiteAction, sanitized_dados: dict[str, Any]) -> dict[str, Any]:
     """Mescla defaults técnicos do manifesto ao payload sem poluir o resumo visível ao usuário."""
-    payload = dict(action.default_payload)
-    payload.update(sanitized_dados)
+    payload: dict[str, Any] = {
+        k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v)
+        for k, v in action.default_payload.items()
+    }
+    for key, val in sanitized_dados.items():
+        if "." in key:
+            parent, child = key.split(".", 1)
+            if not isinstance(payload.get(parent), dict):
+                payload[parent] = {}
+            payload[parent][child] = val
+        else:
+            payload[key] = val
 
     for condition, extra_fields in action.conditional_defaults.items():
         if "=" not in condition:

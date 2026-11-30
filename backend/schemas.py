@@ -5,11 +5,13 @@ from pydantic import BaseModel, Field
 class ActionField(BaseModel):
     name: str
     label: str
-    type: Literal["string", "number", "boolean"] = "string"
+    type: Literal["string", "number", "boolean", "array", "file"] = "string"
     required: bool = True
     description: str = ""
     default: Optional[Any] = None
     options: list[str] = Field(default_factory=list)
+    accept: Optional[str] = None
+    upload_endpoint: Optional[str] = None
 
 
 class SiteRoute(BaseModel):
@@ -102,7 +104,7 @@ class BalcRequest(BaseModel):
     historico: list[ConversationTurn] = Field(default_factory=list, max_length=20)
     usuario_autenticado: bool = False
     token_usuario: Optional[str] = Field(default=None, max_length=4096)
-    modo_entrada_anterior: Literal["normal", "senha_cofre", "confirmacao"] = "normal"
+    modo_entrada_anterior: Literal["normal", "senha_cofre", "confirmacao", "arquivo"] = "normal"
     contexto_site: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -115,12 +117,12 @@ class LLMDecision(BaseModel):
             "Faça apenas UMA pergunta ou apresente UMA decisão por vez."
         )
     )
-    modo_entrada: Literal["normal", "senha_cofre", "confirmacao"] = Field(
+    modo_entrada: Literal["normal", "senha_cofre", "confirmacao", "arquivo"] = Field(
         default="normal",
         description=(
-            "Use 'senha_cofre' SOMENTE quando precisar que o usuário digite a senha de login "
-            "(nunca peça a senha no chat normal). Use 'confirmacao' quando todos os campos "
-            "obrigatórios da ação estiverem preenchidos e prontos para o botão gigante Confirmar."
+            "Use 'senha_cofre' SOMENTE para senha. Use 'arquivo' quando o próximo campo obrigatório "
+            "for do tipo 'file' (anexo). Use 'confirmacao' quando todos os campos obrigatórios estiverem "
+            "preenchidos e prontos para o botão gigante Confirmar."
         ),
     )
     opcoes_botoes: list[str] = Field(
@@ -160,12 +162,13 @@ class LLMDecision(BaseModel):
 
 class BalcResponse(BaseModel):
     mensagem_balconista: str
-    modo_entrada: Literal["normal", "senha_cofre", "confirmacao"] = "normal"
+    modo_entrada: Literal["normal", "senha_cofre", "confirmacao", "arquivo"] = "normal"
     opcoes_botoes: list[str] = Field(default_factory=list)
     acao_atual: Optional[str] = None
     acao_pendente: Optional[str] = None
     dados_coletados: dict[str, Any] = Field(default_factory=dict)
     identificador_login: Optional[str] = None
+    arquivo_campo: Optional[dict[str, Any]] = None
     acao_concluida: bool = False
     itens_catalogo: list[dict[str, Any]] = Field(default_factory=list)
     navegar_para: Optional[str] = None

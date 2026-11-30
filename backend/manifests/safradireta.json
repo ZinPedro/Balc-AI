@@ -248,6 +248,90 @@
       "site_route": "/",
       "success_route": "/",
       "fields": []
+    },
+    {
+      "id": "habilitar_vendedor",
+      "name": "Habilitar conta de vendedor",
+      "description": "Habilita a conta pessoa física do usuário como produtor vendedor no SafraDireta, coletando dados da propriedade e documentos.",
+      "requires_auth": true,
+      "endpoint": "/api/vendedor/habilitacao",
+      "method": "POST",
+      "site_route": "/habilitar-vendedor",
+      "success_route": "/perfil",
+      "default_payload": {
+        "documents": {
+          "hasCpfDocument": true
+        }
+      },
+      "fields": [
+        {
+          "name": "cpf",
+          "label": "CPF",
+          "type": "string",
+          "required": true,
+          "description": "CPF com 11 dígitos (somente números ou formatado)."
+        },
+        {
+          "name": "farmName",
+          "label": "Nome da fazenda/propriedade",
+          "type": "string",
+          "required": true,
+          "description": "Nome da propriedade rural (mínimo 2 caracteres)."
+        },
+        {
+          "name": "city",
+          "label": "Cidade",
+          "type": "string",
+          "required": true,
+          "description": "Município da propriedade."
+        },
+        {
+          "name": "state",
+          "label": "Estado (UF)",
+          "type": "string",
+          "required": true,
+          "description": "Sigla do estado com 2 letras maiúsculas (ex: SP, MG, PR)."
+        },
+        {
+          "name": "categories",
+          "label": "Categorias de venda",
+          "type": "array",
+          "required": true,
+          "options": ["cafe", "soja", "milho", "boi_gordo"],
+          "description": "Uma ou mais categorias entre: cafe, soja, milho, boi_gordo."
+        },
+        {
+          "name": "hasOwnTransport",
+          "label": "Transporte próprio",
+          "type": "boolean",
+          "required": true,
+          "description": "true se possui transporte próprio para entrega, false se o frete é por conta do comprador."
+        },
+        {
+          "name": "documents.cpfFrontFileName",
+          "label": "Foto da frente do documento (RG/CNH)",
+          "type": "file",
+          "required": true,
+          "accept": "image/*,.pdf",
+          "description": "Arquivo de foto ou PDF da frente do documento de identidade."
+        },
+        {
+          "name": "documents.cpfBackFileName",
+          "label": "Foto do verso do documento (RG/CNH)",
+          "type": "file",
+          "required": true,
+          "accept": "image/*,.pdf",
+          "description": "Arquivo de foto ou PDF do verso do documento de identidade."
+        },
+        {
+          "name": "documents.carFileName",
+          "label": "Documento do CAR (opcional)",
+          "type": "file",
+          "required": false,
+          "accept": "image/*,.pdf",
+          "description": "Arquivo opcional do Cadastro Ambiental Rural."
+        }
+      ]
     }
   ]
 }
