@@ -603,6 +603,32 @@
           "description": "URL https válida de imagem para foto de perfil."
         }
       ]
+    },
+    {
+      "id": "remover_midia_anuncio",
+      "name": "Excluir foto ou vídeo do anúncio",
+      "description": "Remove uma mídia existente de um anúncio do usuário. Consulte contexto_site.meusAnuncios para pegar o id do anúncio e pergunte ou identifique o midia_id da mídia.",
+      "requires_auth": true,
+      "endpoint": "/api/vendedor/anuncios/{id}/midias/{midia_id}",
+      "method": "DELETE",
+      "site_route": "/meus-anuncios",
+      "success_route": "/meus-anuncios",
+      "fields": [
+        {
+          "name": "id",
+          "label": "ID do anúncio",
+          "type": "string",
+          "required": true,
+          "description": "ID exato do anúncio encontrado em contexto_site.meusAnuncios."
+        },
+        {
+          "name": "midia_id",
+          "label": "ID da foto/vídeo",
+          "type": "string",
+          "required": true,
+          "description": "UUID da mídia a remover (extraído de /api/midias/{midia_id})."
+        }
+      ]
     }
   ]
 }
