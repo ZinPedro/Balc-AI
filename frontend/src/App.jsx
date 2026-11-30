@@ -773,7 +773,7 @@ export default function App() {
                     value={textoInput}
                     onChange={(e) => setTextoInput(e.target.value)}
                     placeholder="Ou escreva aqui com calma..."
-                    disabled={enviando}
+                    readOnly={enviando}
                     aria-label="Escreva sua resposta"
                   />
                   <button
