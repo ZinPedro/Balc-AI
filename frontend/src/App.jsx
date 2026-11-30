@@ -208,6 +208,12 @@ export default function App() {
           setMostrarCatalogo(false);
         }
 
+        if (data.acao_concluida && (data.acao_atual === 'sair_conta' || acaoAtual === 'sair_conta')) {
+          setTokenUsuario(null);
+          setAcaoAtual(null);
+          postToHost({ type: 'BALC_LOGOUT' });
+        }
+
         if (data.navegar_para && typeof data.navegar_para === 'string') {
           postToHost({
             type: 'BALC_NAVIGATE',

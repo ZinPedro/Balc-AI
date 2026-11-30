@@ -237,6 +237,17 @@
           "description": "Use 'buyer' se quiser comprar ofertas ou 'seller' se quiser vender/anunciar sua safra."
         }
       ]
+    },
+    {
+      "id": "sair_conta",
+      "name": "Sair da conta",
+      "description": "Encerra a sessão atual do usuário no SafraDireta (logout).",
+      "requires_auth": true,
+      "endpoint": "/api/auth/logout",
+      "method": "POST",
+      "site_route": "/",
+      "success_route": "/",
+      "fields": []
     }
   ]
 }
